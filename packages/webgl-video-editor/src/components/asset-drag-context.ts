@@ -2,16 +2,18 @@ import type { DragEvent } from '@interactjs/actions/drag/plugin'
 import type { DropEvent } from '@interactjs/actions/drop/DropEvent'
 import interact from '@interactjs/interact'
 import type { PointerEvent as InteractPointerEvent } from '@interactjs/pointer-events/PointerEvent'
-import { computed, createEffectScope, onScopeDispose, ref, watch } from 'fine-jsx'
+import { computed, createEffectScope, h, onScopeDispose, ref, render, watch } from 'fine-jsx'
 
 import { DEFAULT_STILL_CLIP_DURATION_S } from '#constants'
 import type * as pub from '#core'
 import { useEventListener } from 'shared/utils/composables.ts'
 import { clamp, Rational } from 'shared/utils/math.ts'
 
+import { AssetDragCursor } from './asset-drag-cursor.jsx'
 import { moveAndFillGaps } from './utils.ts'
 
 import '@interactjs/auto-start'
+import '@interactjs/auto-scroll'
 import '@interactjs/pointer-events'
 
 type Target =
@@ -72,6 +74,7 @@ export class AssetDragContext {
       ? { beforeTrackId: target.id, index, before: true, time, asset, duration }
       : { trackId: target.id, index, before: false, time, asset, duration }
   })
+  cursorContainer = document.createElement('div')
 
   get asset(): pub.AnyAsset | undefined {
     return this.#asset.value
@@ -96,6 +99,8 @@ export class AssetDragContext {
     return !!this.#activeDropzoneElement.value
   }
 
+  #dragStartElement: HTMLElement | undefined
+
   constructor(editor: pub.VideoEditor) {
     this.#editor = editor
 
@@ -103,27 +108,54 @@ export class AssetDragContext {
 
     this.#scope.run(() => {
       watch(
-        [editor._editor._workspaceContainer, () => editor._editor.isMobileWorkspace],
-        ([context, isMobile]) => {
-          if (!context) return
+        [editor._editor._workspaceContainer, editor._editor._timelineScroller],
+        ([context, timelineScroller]) => {
+          if (!context || !timelineScroller) return
 
           const draggable = interact('[data-asset-id]', { unique: true, context }).draggable({
             origin: context,
             manualStart: true,
+            autoScroll: {
+              container: timelineScroller,
+            },
             listeners: {
-              start: this.#onAssetDragStart.bind(this),
+              start: this.#onDragStart.bind(this),
               move: this.#onDragMove.bind(this),
-              end: () => (this.#assetId.value = undefined),
+              end: this.#onDragEnd.bind(this),
             },
             max: 1,
           })
 
-          draggable.on(['hold', 'move'], ({ interaction, currentTarget }: InteractPointerEvent) => {
-            if (!interaction.interacting())
-              interaction.start({ name: 'drag' } as any, draggable, currentTarget as HTMLElement)
+          draggable.on('touchmove', (event: TouchEvent & { originalEvent: TouchEvent }) => {
+            if (event.currentTarget === this.#dragStartElement) event.originalEvent.preventDefault()
           })
 
-          if (isMobile) draggable.on('contextmenu', (event: Event) => event.preventDefault())
+          draggable
+            .on(['hold', 'move'], (event: InteractPointerEvent) => {
+              const { interaction } = event
+
+              if (
+                !interaction.pointerIsDown ||
+                interaction.interacting() ||
+                !(event.pointerType === 'mouse' || event.type === 'hold')
+              )
+                return
+
+              const currentTarget = event.currentTarget as HTMLElement
+              const { cursorContainer } = this
+
+              this.#dragStartElement = currentTarget
+              cursorContainer.dataset.assetId = currentTarget.dataset.assetId ?? ''
+              cursorContainer.setPointerCapture(event.pointerId)
+
+              interaction.start({ name: 'drag' } as any, draggable, currentTarget)
+            })
+            .on('down', (event: InteractPointerEvent) => {
+              if (event.pointerType === 'touch') event.preventDefault()
+            })
+            .on('contextmenu', (event: Event & { preventOriginalDefault: () => void }) => {
+              event.preventOriginalDefault()
+            })
 
           const timelineDropzone = interact('[data-timeline-id]', { unique: true, context }).dropzone({
             accept: '[data-asset-id]',
@@ -151,11 +183,14 @@ export class AssetDragContext {
             },
           })
 
+          const stopCursorRender = render(h(AssetDragCursor, { assetDrag: this }), this.cursorContainer)
+
           onScopeDispose(() => {
             draggable.unset()
             timelineDropzone.unset()
             trackDropzone.unset()
-            this.#assetId.value = this.#activeDropzoneElement.value = this.#targetTrack.value = undefined
+            this.#onDragEnd()
+            stopCursorRender()
           })
         },
       )
@@ -183,24 +218,30 @@ export class AssetDragContext {
     })
   }
 
-  #onAssetDragStart(event: DragEvent): void {
-    const asset = this.#getAssetFromDragEvent(event)
-
+  #onDragStart(event: DragEvent): void {
     this.#lastPointerWasDragged.value = true
 
+    const asset = this.#getAssetFromDragEvent(event)
     if (!asset) {
       event.interaction.end()
       return
     }
 
     this.#assetId.value = asset.id
-
-    // close asset mobile drawers
-    event.target.closest('dialog')?.close()
+    this.cursorContainer.setAttribute('data-active', '')
+    this.#dragCoords.value = { x: event.clientX, y: event.clientY }
   }
 
   #onDragMove(event: DragEvent): void {
     this.#dragCoords.value = event.client
+  }
+
+  #onDragEnd(): void {
+    // close asset mobile drawers
+    this.#dragStartElement?.closest('dialog')?.close()
+
+    this.#assetId.value = this.#activeDropzoneElement.value = this.#targetTrack.value = undefined
+    this.cursorContainer.removeAttribute('data-active')
   }
 
   #onDragEnter(event: DropEvent): void {
@@ -213,7 +254,7 @@ export class AssetDragContext {
 
   #onDropMove(event: DropEvent): void {
     const coords = event.dragEvent.client
-    const timelineElement = event.target.closest('[data-timeline-id]')
+    const timelineElement = this.#editor._editor._timelineScroller.value
     const trackElement = event.target.matches('[data-track-id],[data-before-track-id]')
       ? event.target
       : undefined
@@ -294,9 +335,8 @@ export class AssetDragContext {
     if (event.target === this.#activeDropzoneElement.value) this.#activeDropzoneElement.value = undefined
   }
 
-  #getAssetFromDragEvent(event: DragEvent): pub.AnyAsset | undefined {
-    const eventTarget = event.target
-    const { assetId } = eventTarget.dataset
+  #getAssetFromDragEvent(event: InteractPointerEvent | DragEvent): pub.AnyAsset | undefined {
+    const { assetId } = (event.currentTarget as HTMLElement).dataset
     return assetId ? this.#editor.doc.assets.getAsset(assetId) : undefined
   }
 

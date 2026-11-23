@@ -658,3 +658,37 @@
     font-size: 1.5rem;
   }
 }
+
+.assetDragCursor {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 2;
+  width: 0.25rem;
+  height: calc(var(--clip-height) * 1.5);
+  pointer-events: none;
+  background: var(--yellow);
+  transform: translate(calc(var(--asset-drag-x) - 50%), calc(var(--asset-drag-y) - 50%));
+}
+
+.workspace:has(.assetDragCursor) {
+  touch-action: none;
+
+  .drawer {
+    display: none;
+  }
+}
+
+.assetDragThumbnail {
+  position: relative;
+  top: 50%;
+  left: 0.5rem;
+  width: 5rem;
+  max-width: unset;
+  height: 5rem;
+  color: white;
+  object-fit: cover;
+  background-color: var(--white-2);
+  border-radius: 0.5rem;
+  opacity: 0.75;
+}

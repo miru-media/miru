@@ -11,10 +11,7 @@ export const AUDIO_MIME_TYPES = [
 ]
 export const AUDIO_EXTENSIONS = ['.flac', '.ogg', '.opus', '.aac', '.mp3', '.m4a']
 
-export const ACCEPT_VIDEO_FILE_TYPES = [
-  ...VIDEO_MIME_TYPES.map((s) => `video/${s}`),
-  ...VIDEO_EXTENSIONS.map((e) => `.${e}`),
-].join(',')
+export const ACCEPT_VIDEO_FILE_TYPES = [...VIDEO_MIME_TYPES, ...VIDEO_EXTENSIONS].join(',')
 export const ACCEPT_IMAGE_FILE_TYPES = IMAGE_MIME_TYPES.join(',')
 export const ACCEPT_VISUAL_FILE_TYPE = `${ACCEPT_VIDEO_FILE_TYPES},${ACCEPT_IMAGE_FILE_TYPES}`
 export const ACCEPT_AUDIO_FILE_TYPES = `${AUDIO_MIME_TYPES.join(',')},${AUDIO_EXTENSIONS.join(',')}`

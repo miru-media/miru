@@ -203,7 +203,12 @@ export const Timeline = ({
           {() =>
             doc.isEmpty ? (
               <>
-                <div class={styles.track}>
+                <div
+                  style="position:absolute;inset:0;pointer-events:none"
+                  data-before-track-id=""
+                  data-end=""
+                />
+                <div class={[styles.track, styles.trackStartPositioner]}>
                   <label class={[styles.button, styles.trackButton]}>
                     <input
                       type="file"
@@ -272,14 +277,14 @@ export const Timeline = ({
         </div>
 
         <BoxSelection />
-
-        {() =>
-          editor.assetDrag.asset &&
-          !editor.assetDrag.timelineHasDrag && <div class={styles.timelineDropzoneIndicator} />
-        }
       </div>
 
       {() => editor.isMobileWorkspace && <Playhead />}
+
+      {() =>
+        editor.assetDrag.asset &&
+        !editor.assetDrag.timelineHasDrag && <div class={styles.timelineDropzoneIndicator} />
+      }
     </div>
   )
 }

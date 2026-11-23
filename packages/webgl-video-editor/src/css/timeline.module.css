@@ -92,7 +92,6 @@
   min-width: calc(100% - var(--timeline-padding-left) - var(--timeline-padding-right));
   height: fit-content;
   min-height: calc(var(--clip-height) * 2.5);
-  margin: 0 var(--timeline-padding-right) 0 var(--timeline-padding-left);
 }
 
 .timelineDropzoneIndicator {
@@ -113,25 +112,39 @@
   }
 }
 
-.track {
-  position: relative;
-  display: flex;
-
-  &.primary {
-    --clip-height: var(--clip-height-primary);
-    --clip-border-width: var(--clip-border-width-primary);
-  }
-}
-
-/* For drag and drop */
 .track,
 .clipDragTrackSpace {
-  &::before {
+  position: relative;
+  display: flex;
+  padding-right: var(--timeline-padding-right);
+  padding-left: var(--timeline-padding-left);
+}
+
+.trackStartPositioner {
+  position: relative;
+  left: var(--timeline-padding-left);
+}
+
+.track.primary {
+  --clip-height: var(--clip-height-primary);
+  --clip-border-width: var(--clip-border-width-primary);
+}
+
+.clipDragTrackSpace {
+  position: relative;
+  flex-shrink: 0;
+  height: 0.675rem;
+
+  &.active::after {
     position: absolute;
-    right: calc(0px - var(--timeline-padding-right));
-    left: calc(0px - var(--timeline-padding-left));
-    height: 100%;
+    inset: 0.25rem 0.5rem;
     content: '';
+    background-color: var(--yellow-dark);
+    border-radius: 999px;
+  }
+
+  &[data-end] {
+    height: max(4rem, env(safe-padding-inset-bottom, 0px));
   }
 }
 
@@ -194,50 +207,6 @@
   display: inline-block;
   margin-left: 0.875rem;
   line-height: 0.75rem;
-}
-
-.clipDragTrackSpace {
-  position: relative;
-  flex-shrink: 0;
-  height: 0.675rem;
-
-  &.active::after {
-    position: absolute;
-    inset: 0.25rem 0.5rem;
-    content: '';
-    background-color: var(--yellow-dark);
-    border-radius: 999px;
-  }
-
-  &[data-end] {
-    height: max(4rem, env(safe-padding-inset-bottom, 0px));
-  }
-}
-
-.assetDragCursor {
-  position: absolute;
-  top: 0;
-  left: 0;
-  z-index: 2;
-  width: 0.25rem;
-  height: calc(var(--clip-height) * 1.5);
-  pointer-events: none;
-  background: var(--yellow);
-  transform: translate(calc(var(--asset-drag-x) - 50%), calc(var(--asset-drag-y) - 50%));
-}
-
-.assetDragThumbnail {
-  position: relative;
-  top: 50%;
-  left: 0.5rem;
-  width: 5rem;
-  max-width: unset;
-  height: 5rem;
-  color: white;
-  object-fit: cover;
-  background-color: var(--white-2);
-  border-radius: 0.5rem;
-  opacity: 0.75;
 }
 
 .boxSelection {

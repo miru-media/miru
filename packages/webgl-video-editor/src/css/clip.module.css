@@ -36,7 +36,7 @@
 
 .clipBoxBase {
   position: absolute;
-  left: var(--clip-box-left);
+  left: calc(var(--timeline-padding-left) + var(--clip-box-left));
   width: calc(var(--clip-box-right) - var(--clip-box-left));
   height: var(--clip-height);
   border: solid var(--clip-border-width) var(--clip-color-light);
@@ -189,7 +189,7 @@
 .clipKeyframe {
   position: absolute;
   top: -0.5em;
-  left: -0.5em;
+  left: calc(var(--timeline-padding-left) - 0.5em);
   flex-shrink: 0;
   color: #1d6be4;
   rotate: 45deg;

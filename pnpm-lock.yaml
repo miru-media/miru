@@ -671,6 +671,9 @@ importers:
       '@interactjs/actions':
         specifier: ^1.10.29
         version: 1.10.29(@interactjs/core@1.10.29(@interactjs/utils@1.10.29))(@interactjs/utils@1.10.29)
+      '@interactjs/auto-scroll':
+        specifier: ^1.10.29
+        version: 1.10.29(@interactjs/utils@1.10.29)
       '@interactjs/auto-start':
         specifier: ^1.10.29
         version: 1.10.29(@interactjs/core@1.10.29(@interactjs/utils@1.10.29))(@interactjs/utils@1.10.29)
@@ -2834,6 +2837,11 @@ packages:
     resolution: {integrity: sha512-pzXc80W2Kwdkq0hx46+5LeXGrb3h3wdsuJd7BLBYQzP+z+rwLZWXyvxvaZHnClEc/jRhPwm05Nc9+hR+Z69KKg==}
     peerDependencies:
       '@interactjs/core': 1.10.29
+      '@interactjs/utils': 1.10.29
+
+  '@interactjs/auto-scroll@1.10.29':
+    resolution: {integrity: sha512-vUTr5Rwomi6pc7Mjyi1s+LnQx/he5PJskN5sGrDPJLTFYm/3RmqeYSFqWedZ3DTzEhJpGbcwxHQqPyToMIO3jg==}
+    peerDependencies:
       '@interactjs/utils': 1.10.29
 
   '@interactjs/auto-start@1.10.29':
@@ -11935,6 +11943,12 @@ snapshots:
   '@interactjs/actions@1.10.29(@interactjs/core@1.10.29(@interactjs/utils@1.10.29))(@interactjs/utils@1.10.29)':
     dependencies:
       '@interactjs/core': 1.10.29(@interactjs/utils@1.10.29)
+      '@interactjs/utils': 1.10.29
+    optionalDependencies:
+      '@interactjs/interact': 1.10.29
+
+  '@interactjs/auto-scroll@1.10.29(@interactjs/utils@1.10.29)':
+    dependencies:
       '@interactjs/utils': 1.10.29
     optionalDependencies:
       '@interactjs/interact': 1.10.29
