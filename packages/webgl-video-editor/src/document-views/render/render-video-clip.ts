@@ -29,6 +29,7 @@ export class RenderVideoClip extends RenderClip<pub.VideoClip> {
 
   updateTransform(): void {
     this.pixiNode.setFromMatrix(getClipTransformMatrix(this, this.docView.applyVideoRotation))
+    super.updateTransform(true)
   }
 
   /** @internal */

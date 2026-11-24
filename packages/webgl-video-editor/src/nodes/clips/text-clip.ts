@@ -11,7 +11,7 @@ const textStylePropFlags = NODE_FIELD_FLAGS.TextStyleProp | NODE_FIELD_FLAGS.Rea
 
 export class TextClip extends BaseClip<Schema.TextClip> implements pub.TextClip {
   static FIELDS = super.FIELDS.concat(BaseClip.VISUAL_FIELDS, [
-    { key: 'content', flags: NODE_FIELD_FLAGS.ReactiveProp },
+    { key: 'content', flags: textStylePropFlags },
     { key: 'fontFamily', flags: textStylePropFlags },
     { key: 'fontSize', flags: textStylePropFlags },
     { key: 'fontWeight', flags: textStylePropFlags, defaultValue: 400 },

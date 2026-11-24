@@ -9,7 +9,15 @@ import { RenderClip } from './render-clip.ts'
 import type { RenderDocument } from './render-document.ts'
 
 type TextClipStyleFieldKey =
-  'fontFamily' | 'fontSize' | 'fontWeight' | 'fontStyle' | 'align' | 'inlineSize' | 'fill' | 'stroke'
+  | 'content'
+  | 'fontFamily'
+  | 'fontSize'
+  | 'fontWeight'
+  | 'fontStyle'
+  | 'align'
+  | 'inlineSize'
+  | 'fill'
+  | 'stroke'
 
 export class RenderTextClip extends RenderClip<pub.TextClip> {
   pixiNode!: Pixi.Text
@@ -51,19 +59,47 @@ export class RenderTextClip extends RenderClip<pub.TextClip> {
 
     for (const { 0: key, 1: animation } of original.animationMap.entries()) {
       if (animation.flags & NODE_FIELD_FLAGS.TextStyleProp && animation.canInterpolate())
-        this.onUpdateStyleField(key as TextClipStyleFieldKey)
+        this.onUpdateTextField(key as TextClipStyleFieldKey)
     }
 
     super.onRendererUpdate()
   }
 
-  onUpdateStyleField(key: TextClipStyleFieldKey): void {
+  updateTransform(): void {
+    const { align } = this.original
+
+    if (align === 'center' || align === 'right') {
+      const measuredWidth = Pixi.CanvasTextMetrics.measureText(
+        this.original.content,
+        this.pixiNode.style,
+      ).width
+      const offset = (this.getSize().width - measuredWidth) / (align === 'center' ? 2 : 1)
+      const matrix = new Pixi.Matrix().appendFrom(new Pixi.Matrix().translate(offset, 0), this.matrix.value)
+
+      this.pixiNode.setFromMatrix(matrix)
+      super.updateTransform(true)
+    } else {
+      super.updateTransform()
+    }
+  }
+
+  onUpdateTextField(key: TextClipStyleFieldKey): void {
     const value: any = this.original[key]
     const { style } = this.pixiNode
 
-    if (key === 'inlineSize') style.wordWrapWidth = value
-    else if (key === 'align') style.align = value
-    else style[key] = value
+    switch (key) {
+      case 'content':
+        this.pixiNode.text = this.original.content
+        break
+      case 'inlineSize':
+        style.wordWrapWidth = value
+        break
+      case 'align':
+        style.align = value
+        break
+      default:
+        style[key] = value
+    }
 
     this.styleUpdated.inc()
     this.transformUpdated.inc()
@@ -72,17 +108,8 @@ export class RenderTextClip extends RenderClip<pub.TextClip> {
   _update<Key extends keyof pub.TextClip>(key: Key): void {
     if (this._updateSpatialVisualField(key)) return
 
-    switch (key) {
-      case 'content':
-        this.pixiNode.text = this.original.content
-        break
-      default: {
-        const field = this.original._fieldsByKey()[key as string]
-        if (field && field.flags & NODE_FIELD_FLAGS.TextStyleProp)
-          this.onUpdateStyleField(key as TextClipStyleFieldKey)
-
-        break
-      }
-    }
+    const field = this.original._fieldsByKey()[key as string]
+    if (field && field.flags & NODE_FIELD_FLAGS.TextStyleProp)
+      this.onUpdateTextField(key as TextClipStyleFieldKey)
   }
 }

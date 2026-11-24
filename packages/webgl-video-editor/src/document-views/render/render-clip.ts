@@ -86,8 +86,8 @@ export abstract class RenderClip<T extends pub.AnyVideoClip> extends RenderNodeV
     return true
   }
 
-  updateTransform(): void {
-    this.pixiNode.setFromMatrix(this.matrix.value)
+  updateTransform(skipMatrix = false): void {
+    if (!skipMatrix) this.pixiNode.setFromMatrix(this.matrix.value)
     this.transformUpdated.markClean()
 
     this.docView.needsRender.value = true
