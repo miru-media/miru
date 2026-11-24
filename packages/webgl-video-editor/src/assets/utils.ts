@@ -28,9 +28,10 @@ const getVideoThumbnailDataUrl = async (videoTrack: Mb.InputVideoTrack): Promise
     width: ASSET_THUMBNAIL_SIZE,
     height: ASSET_THUMBNAIL_SIZE,
     fit: 'cover',
+    // Software decoding seems to be more reliable with some video files
+    decoderOptions: { hardwareAcceleration: 'prefer-software' },
   })
-  const timestamp = await videoTrack.getFirstTimestamp()
-  const wrappedCanvas = await sink.getCanvas(timestamp)
+  const wrappedCanvas = await sink.getCanvas(await videoTrack.getFirstTimestamp())
   if (!wrappedCanvas) return
 
   return await canvasToDataUrl(wrappedCanvas.canvas, { type: 'image/jpeg', quality: 0.7 })
@@ -43,7 +44,6 @@ const PNG = new FileSignature(
   0,
   new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
 )
-
 /* eslint-enable  @typescript-eslint/no-magic-numbers */
 
 export const getMediaAssetInfo = async (

@@ -130,7 +130,7 @@ const showCreateExample = import.meta.env.DEV || new URL(location.href).searchPa
   margin: 0;
   display: grid;
   list-style: none;
-  grid-template-columns: repeat(auto-fill, minmax(22rem, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(22rem, 100%), 1fr));
   align-items: stretch;
   gap: 0.75rem;
 }

@@ -56,13 +56,14 @@ export const Video = () => {
         {...assetList.searchProps}
       />
 
-      <div class={styles.assetBinAssetsContainer}>
+      <div class={[styles.assetBinAssetsContainer, !assetList.filtered.value.length && styles.empty]}>
         {() => {
-          if (assetList.assets.value.length === 0) {
+          if (assetList.assets.value.length === 0)
             return <p class={styles.textBodySmall}>{t('asset_bin_media_empty')}</p>
-          } else if (assetList.filtered.value.length === 0) {
+
+          if (assetList.filtered.value.length === 0)
             return <p class={styles.textBodySmall}>{t('asset_bin_media_search_empty')}</p>
-          }
+
           return assetList.filtered.value.map((asset) => (
             <button
               type="button"

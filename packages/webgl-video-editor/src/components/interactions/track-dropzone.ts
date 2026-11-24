@@ -18,9 +18,9 @@ export const useTrackDropzone = (editor: VideoEditor) => {
       unique: true,
       context: container,
       getRect(element) {
+        const { top, bottom, width } = element.getBoundingClientRect()
         const left = 0
-        const right = editor.secondsToPixels(editor.doc.duration)
-        const { top, bottom } = element.getBoundingClientRect()
+        const right = Math.max(width, editor.secondsToPixels(editor.doc.duration))
 
         return { left, right, top, bottom }
       },

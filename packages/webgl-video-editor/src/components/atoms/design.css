@@ -26,6 +26,7 @@
   input,
   select,
   textarea {
+    display: inline-flex;
     flex-shrink: 1;
     width: 100%;
     padding: 0;
@@ -365,7 +366,7 @@
   composes: panelBase;
   grid-area: panel;
   width: var(--panel-width);
-  padding: 0.625rem 0.625rem 0;
+  padding: 0;
   overflow: hidden;
 }
 
@@ -375,9 +376,11 @@
   flex-direction: column;
   gap: 0.625rem;
   align-items: stretch;
+  width: 100%;
   min-width: 0;
   min-height: 0;
-  overflow-y: auto;
+  padding: 0.625rem 0.625rem 0;
+  overflow: hidden auto;
 }
 
 .panelHeadingBase {
@@ -396,6 +399,14 @@
   margin-top: 1rem;
   font-size: 0.875rem;
   color: #aaacc2;
+}
+
+.panelDivider {
+  width: calc(100% + 1.25rem);
+  padding: 0 0.625rem;
+  margin-left: -0.625rem;
+  border-color: #2c3033;
+  border-width: 1px;
 }
 
 .panelToolbar {
@@ -462,13 +473,13 @@
   composes: panelBase;
   width: var(--workspace-properties-width);
   height: var(--viewport-container-height);
-  padding: 0 1rem;
+  padding: 0;
   border: solid 1px #2c3033;
   border-radius: 1.25rem;
 
   .panelBody {
     height: 100%;
-    padding: 1rem 0.25rem;
+    padding: 1rem 1.25rem;
     overflow: hidden auto;
   }
 }

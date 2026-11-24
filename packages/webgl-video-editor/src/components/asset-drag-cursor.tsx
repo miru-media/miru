@@ -20,11 +20,11 @@ export const AssetDragCursor = ({ assetDrag }: { assetDrag: MaybeRef<AssetDragCo
         >
           {asset.thumbnailUri ? (
             <img src={asset.thumbnailUri} alt="" class={styles.assetDragThumbnail} />
+          ) : asset.isVideo() ? (
+            <IconMsPhotoOutlineRounded class={styles.assetDragThumbnail} />
           ) : asset.isAudio() ? (
             <IconMsMusicNoteRounded class={styles.assetDragThumbnail} />
-          ) : (
-            <IconMsPhotoOutlineRounded class={styles.assetDragThumbnail} />
-          )}
+          ) : null}
         </div>
       )
     }}

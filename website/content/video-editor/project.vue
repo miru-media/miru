@@ -72,7 +72,7 @@ watch(editor, (editor, _prev, onCleanup) => {
     <template #header-middle>
       <input
         v-model="name"
-        class="border-none bg-transparent p-0.5rem rounded-lg text-center w-fit-content flex-grow-1 flex-shrink-1"
+        class="border-none bg-transparent p-0.5rem rounded-lg text-center w-fit-content flex-grow-1 flex-shrink-1 min-w-0"
         :aria-label="$t('project_title')"
       />
     </template>

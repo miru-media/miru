@@ -37,18 +37,12 @@ watch(currentLocale, updateContent)
 
 <template>
   <dialog ref="dialog" class="dialog" @close="onCloseDialog" @cancel="onCloseDialog">
-    <div class="dialog-content prose dark:prose-invert">
+    <div class="dialog-content">
       <content-component v-if="ContentComponent">
         <template #header="{ title }">
-          <div class="not-prose title">
-            <h1 class="prose-lg dark:prose-invert" :aria-label="'Miru | ' + title">
-              <picture>
-                <source
-                  srcset="../../../website/content/media/logo/white-logo.svg"
-                  media="(prefers-color-scheme: dark)"
-                />
-                <img alt="logo" src="../../../website/content/media/logo/dark-logo.svg" class="logo" />
-              </picture>
+          <div class="title">
+            <h1 class="text-1.5rem" :aria-label="'Miru | ' + title">
+              <img alt="logo" src="../../../website/content/media/logo/white-logo.svg" class="logo" />
               {{ title }}
             </h1>
             <img src="../../../website/content/media/illustrations/2.svg" class="illustration" alt="" />
@@ -68,6 +62,7 @@ watch(currentLocale, updateContent)
 
 <style scoped>
 .dialog {
+  color-scheme: dark;
   border: none;
   border-radius: 1rem;
   padding: 2rem 2rem 0;
@@ -82,7 +77,7 @@ watch(currentLocale, updateContent)
 }
 
 .dialog-content {
-  color-scheme: dark light;
+  max-width: 65ch;
   position: relative;
   flex-direction: column;
   background-color: inherit;

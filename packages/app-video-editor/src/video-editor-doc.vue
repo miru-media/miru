@@ -102,7 +102,7 @@ const _state = state
       :messages="{ en, de }"
       :editor="editorProp"
       :onClickHelp="() => (_state.showInfo = true)"
-      class="video-editor"
+      class="video-editor theme-dark"
     >
       <template #header>
         <DocHeader v-if="editorRef" :editor="editorRef">

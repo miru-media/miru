@@ -15,7 +15,7 @@
   color-scheme: dark;
 
   /* For iOS */
-  :where(button) {
+  :where(& button) {
     color: inherit;
 
     &:where(:disabled) {

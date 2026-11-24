@@ -122,6 +122,7 @@ export const Clip = ({
   return (
     <div
       data-clip-id={clip.id}
+      class={styles.clipContainer}
       style={() => `
         --clip-box-left: ${boxEdges.value.left}px;
         --clip-box-right: ${boxEdges.value.right}px;
@@ -174,19 +175,21 @@ export const Clip = ({
           <div class={styles.clipResizeLeft}></div>
           <div class={styles.clipResizeRight}></div>
         </div>
-        {() =>
-          Array.from(clip.animationMap.values()).map((animation) =>
-            animation.keyframes.map((keyframe) => (
-              <IconMsSquareRounded
-                class={styles.clipKeyframe}
-                style={() =>
-                  `translate: calc(var(--clip-box-left) + ${editor.secondsToPixels(keyframe.time.valueOf())}px)`
-                }
-                onClick={() => editor.seekTo(clip.time.start + keyframe.time.valueOf())}
-              />
-            )),
-          )
-        }
+        <>
+          {() =>
+            Array.from(clip.animationMap.values()).map((animation) =>
+              animation.keyframes.map((keyframe) => (
+                <IconMsSquareRounded
+                  class={styles.clipKeyframe}
+                  style={() =>
+                    `translate: calc(var(--clip-box-left) + ${editor.secondsToPixels(keyframe.time.valueOf())}px)`
+                  }
+                  onClick={() => editor.seekTo(clip.time.start + keyframe.time.valueOf())}
+                />
+              )),
+            )
+          }{' '}
+        </>
       </div>
 
       <div class={styles.clipBelow}>

@@ -8,6 +8,7 @@ import { effect, type MaybeChild, type MaybeRefOrGetter, ref, toValue } from 'fi
 import { ACCEPT_AUDIO_FILE_TYPES, ACCEPT_VISUAL_FILE_TYPE } from '#constants'
 import styles from '#index.module.css'
 import type { InputEvent } from 'shared/types'
+import { IS_LIKE_MAC } from 'shared/user-agent.ts'
 import { useI18n } from 'shared/utils'
 import { useScrubber } from 'shared/video/use-scrubber.ts'
 
@@ -106,7 +107,7 @@ export const Timeline = ({
     const scroller = scrollContainer.value
     if (!scroller) return
 
-    if (event.ctrlKey) {
+    if (IS_LIKE_MAC ? event.metaKey : event.ctrlKey) {
       changeSpp(
         editor.timelineZoom.secondsPerPixel +
           editor.pixelsToSeconds(deltaY) / WHEEL_ZOOM_DELTA_MODE_SCALE[deltaMode],
@@ -208,7 +209,7 @@ export const Timeline = ({
                   data-before-track-id=""
                   data-end=""
                 />
-                <div class={[styles.track, styles.trackStartPositioner]}>
+                <div class={styles.track}>
                   <label class={[styles.button, styles.trackButton]}>
                     <input
                       type="file"
@@ -228,7 +229,7 @@ export const Timeline = ({
               doc.timeline.children
                 .map((track) =>
                   // hide linked audio tracks of video
-                  track.link && track.isAudio() ? null : (
+                  import.meta.env.PROD && track.link && track.isAudio() ? null : (
                     <>
                       <div
                         data-before-track-id={track.id}
@@ -247,7 +248,7 @@ export const Timeline = ({
                           )
                         }}
                       </div>
-                      <Track data-track-id={track.id} track={track} />
+                      <Track track={track} />
                     </>
                   ),
                 )

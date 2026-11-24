@@ -173,41 +173,44 @@ export const Fonts = () => {
                 />
                 <span class={styles.inputSuffix}>px</span>
               </label>
-              <div class={styles.controlGroup} role="group">
+              <div class={[styles.controlGroup, styles.assetBinFontControlGroup]} role="group">
                 <button
                   type="button"
                   onClick={onFontWeightToggle}
-                  class={[clip?.fontWeight === FONT_WEIGHT_BOLD && styles.assetBinFontsStyleButtonActive]}
                   aria-label={t('asset_bin_fonts_bold')}
-                  aria-pressed={clip?.fontWeight === FONT_WEIGHT_BOLD}
+                  aria-pressed={() => clip?.fontWeight === FONT_WEIGHT_BOLD}
                 >
                   <IconMsFormatBoldRounded />
                 </button>
                 <button
                   type="button"
                   onClick={onFontstyleToggle}
-                  class={[clip?.fontStyle === 'italic' && styles.assetBinFontsStyleButtonActive]}
                   aria-label={t('asset_bin_fonts_italic')}
-                  aria-pressed={clip?.fontStyle === 'italic'}
+                  aria-pressed={() => clip?.fontStyle === 'italic'}
                 >
                   <IconMsFormatItalicRounded />
                 </button>
               </div>
             </div>
 
-            <div class={styles.controlGroup} role="group">
-              {ALIGNMENTS.map(({ value, Icon, labelKey }) => (
-                <button
-                  type="button"
-                  onClick={() => onTextAlignChange(value)}
-                  class={() => clip?.align === value && styles.assetBinFontsStyleButtonActive}
-                  aria-label={t(labelKey)}
-                  aria-pressed={() => clip?.align === value}
-                >
-                  <Icon />
-                </button>
-              ))}
+            <div class={styles.inputRow}>
+              <div class={[styles.controlGroup, styles.assetBinFontControlGroup]} role="group">
+                {ALIGNMENTS.map(({ value, Icon, labelKey }) => (
+                  <button
+                    type="button"
+                    onClick={() => onTextAlignChange(value)}
+                    class={() => clip?.align === value && styles.assetBinFontsStyleButtonActive}
+                    aria-label={t(labelKey)}
+                    aria-pressed={() => clip?.align === value}
+                  >
+                    <Icon />
+                  </button>
+                ))}
+              </div>
             </div>
+
+            <hr class={styles.panelDivider} />
+
             <div>
               <h3 class={styles.textBodyBold}>{t('asset_bin_fonts_color_settings')}</h3>
               <label class={styles.input}>
@@ -220,7 +223,9 @@ export const Fonts = () => {
                   class={styles.srOnly}
                 />
                 <span style={() => `color:${getFillColor()}`}>&#11044;</span>
-                <>{getFillColor}</>
+                <span style={() => (getFillColor().startsWith('#') ? 'text-transform:uppercase' : '')}>
+                  {getFillColor}
+                </span>
               </label>
             </div>
           </>

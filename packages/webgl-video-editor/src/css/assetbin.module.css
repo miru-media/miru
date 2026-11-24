@@ -13,6 +13,10 @@
   min-width: 0;
   padding: 0.5rem 0 2rem;
   overflow: hidden auto;
+
+  &.empty {
+    display: flex;
+  }
 }
 
 .assetBinAsset {
@@ -147,6 +151,7 @@
 .assetBinAudioAssetContainer {
   width: 100%;
   min-width: 0;
+  user-select: none;
 }
 
 .assetBinAudioAssetMeta .assetBinAudioThumbnailContainer {
@@ -220,9 +225,14 @@
   border: none;
 }
 
-.assetBinFontsStyleButtonActive {
-  color: var(--yellow);
-  background-color: rgb(from var(--white) r g b / 10%);
+.assetBinFontControlGroup {
+  svg {
+    font-size: 1.125rem;
+  }
+
+  [aria-pressed='true'] {
+    color: var(--yellow);
+  }
 }
 
 .assetBinTextAlignContainer {

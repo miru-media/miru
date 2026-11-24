@@ -6,18 +6,12 @@ import { useEditor } from '../utils.js'
 import { AssetDragClipIndicator } from './asset-drag-clip-indicator.jsx'
 import { Clip } from './clip.jsx'
 
-export const Track = ({
-  track,
-  ...props
-}: {
-  track: pub.AnyTrack
-  [index: string]: unknown
-}): JSX.Element => {
+export const Track = ({ track }: { track: pub.AnyTrack; [index: string]: unknown }): JSX.Element => {
   const editor = useEditor()
 
   return (
     <div
-      {...props}
+      data-track-id={track.id}
       class={() => [
         styles.track,
         editor.getTrackForMedia({ video: true })?.id === track.id && styles.primary,
