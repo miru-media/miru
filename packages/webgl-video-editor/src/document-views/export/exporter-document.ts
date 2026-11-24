@@ -43,7 +43,7 @@ export class ExportDocument extends DocumentView<ViewTypeMap> {
   sources = new Map<string, AvAssetEntry>()
   output!: Mb.Output
   canvasSource!: Mb.CanvasSource
-  audioBufferSource!: Mb.AudioBufferSource
+  audioBufferSource?: Mb.AudioBufferSource
   hasAudio = false
   hasVideo = false
 
@@ -314,7 +314,7 @@ export class ExportDocument extends DocumentView<ViewTypeMap> {
   }
 
   async #renderAudio({ signal }: { signal?: AbortSignal }): Promise<void> {
-    if (!this.hasVideo) return
+    if (!this.hasAudio) return
 
     const { numberOfChannels, sampleRate } = this.audioEncoderConfig
     const ctx = new OfflineAudioContext({
@@ -357,7 +357,7 @@ export class ExportDocument extends DocumentView<ViewTypeMap> {
 
     const rendered = await ctx.startRendering()
     signal?.throwIfAborted()
-    await this.audioBufferSource.add(rendered)
+    await this.audioBufferSource!.add(rendered)
   }
 
   dispose(): void {
