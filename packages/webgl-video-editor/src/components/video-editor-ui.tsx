@@ -5,7 +5,7 @@ import { Drawer } from '#atoms'
 import type { VideoEditor } from '#core'
 import { LoadingOverlay } from 'shared/components/loading-overlay'
 import type { I18nOptions } from 'shared/types'
-import { provideI18n } from 'shared/utils'
+import { provideI18n, useEventListener } from 'shared/utils'
 import { assertEncoderConfigIsSupported, hasVideoDecoder } from 'shared/video/utils'
 
 import {
@@ -69,43 +69,53 @@ export const VideoEditorUI = (props: {
 
   const acceptMimes = new Set([...VIDEO_MIME_TYPES, ...IMAGE_MIME_TYPES, ...AUDIO_MIME_TYPES])
   const acceptExts = new Set([...VIDEO_EXTENSIONS, ...AUDIO_EXTENSIONS])
+
+  const onDataTransfer = (dataTransfer: DataTransfer | null) => {
+    const accepted = Array.from(dataTransfer?.items ?? [])
+      .map((f) => f.getAsFile())
+      .filter((file): file is File => {
+        if (!file) return false
+        const { type, name } = file
+        return acceptMimes.has(type) || acceptExts.has(name.slice(name.lastIndexOf('.')))
+      })
+
+    void importMediaFiles(editor, accepted, t).then((results) => {
+      const newAssets = results.filter((r) => r.status === 'fulfilled').map((r) => r.value)
+      if (!newAssets.length) return
+
+      switch (editor.activeAssetBin) {
+        case AssetBin.video:
+          if (newAssets.some((asset) => asset.video)) return
+          break
+        case AssetBin.audio:
+          if (newAssets.some((asset) => asset.type === 'asset:media:av' && !!asset.audio)) return
+          break
+        default:
+      }
+
+      const firstAsset = newAssets[0]
+
+      switch (firstAsset.type) {
+        case 'asset:media:av':
+          if (firstAsset.video) editor.activeAssetBin = AssetBin.video
+          else if (firstAsset.audio) editor.activeAssetBin = AssetBin.audio
+          break
+        case 'asset:media:image':
+          editor.activeAssetBin = AssetBin.video
+      }
+    })
+  }
+
   useDomDropzone(editor._editor._workspaceContainer, {
     filter: (item) =>
       item.kind === 'file' &&
       /^(?:(?:image\/(?:png|jpeg)|video|audio)|application\/(?:ogg|octet-stream))/u.test(item.type),
-    onDrop(_event, items) {
-      const accepted = items
-        .map((f) => f.getAsFile()!)
-        .filter(
-          ({ type, name }) => acceptMimes.has(type) || acceptExts.has(name.slice(name.lastIndexOf('.'))),
-        )
-      void importMediaFiles(editor, accepted, t).then((results) => {
-        const newAssets = results.filter((r) => r.status === 'fulfilled').map((r) => r.value)
-        if (!newAssets.length) return
-
-        switch (editor.activeAssetBin) {
-          case AssetBin.video:
-            if (newAssets.some((asset) => asset.video)) return
-            break
-          case AssetBin.audio:
-            if (newAssets.some((asset) => asset.type === 'asset:media:av' && !!asset.audio)) return
-            break
-          default:
-        }
-
-        const firstAsset = newAssets[0]
-
-        switch (firstAsset.type) {
-          case 'asset:media:av':
-            if (firstAsset.video) editor.activeAssetBin = AssetBin.video
-            else if (firstAsset.audio) editor.activeAssetBin = AssetBin.audio
-            break
-          case 'asset:media:image':
-            editor.activeAssetBin = AssetBin.video
-        }
-      })
-    },
+    onDrop: (event) => onDataTransfer(event.dataTransfer),
   })
+
+  useEventListener(editor._editor._workspaceContainer, 'paste', (event: ClipboardEvent) =>
+    onDataTransfer(event.clipboardData),
+  )
 
   const getSlot = (name: string, className = styles.slot) =>
     props.children?.[name] && <div class={className}>{props.children[name]}</div>
