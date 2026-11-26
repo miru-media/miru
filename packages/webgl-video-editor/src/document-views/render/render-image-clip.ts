@@ -37,7 +37,7 @@ export class RenderImageClip extends RenderClip<pub.ImageClip> {
         if (source) {
           const { promise, close } = loadAsyncImageSource(source, undefined, false)
           this.img.value = await promise
-          if (isStale) {
+          if (isStale || this.isDisposed) {
             close()
             return
           }
