@@ -3,10 +3,10 @@ import { useDebounceFn, useLocalStorage } from '@vueuse/core'
 import { useRouter } from 'vue-router'
 import { computed, ref, toRef, watch } from 'vue'
 
-import { useEditorThumbnail, VideoEditorDoc, VideoEditorDocError, type DocListItem } from 'app-video-editor'
+import { VideoEditorDoc, VideoEditorDocError, type DocListItem } from 'app-video-editor'
 
 import { thumbnailStorage } from './thumbnail-storage.ts'
-import { useSyncedVideoEditor } from './synced-video-editor.ts'
+import { useVideoDocSync } from './synced-video-doc.ts'
 
 const UPDATED_AT_DEBOUNCE_MS = 500
 const UPDATED_AT_MAX_WAIT_MS = 2_000
@@ -21,7 +21,7 @@ const name = computed({
 })
 const router = useRouter()
 
-const { editor, webrtc, error } = useSyncedVideoEditor(
+const { sync, webrtc, error } = useVideoDocSync(
   toRef(() => id.value.toString()),
   console.error,
 )
@@ -35,12 +35,12 @@ const toggleConnection = () => {
 
 const showConnectionToggle = import.meta.env.DEV
 
-useEditorThumbnail(editor, (canvas: HTMLCanvasElement | OffscreenCanvas) => {
+const onUpdateThumbnail = (canvas: HTMLCanvasElement | OffscreenCanvas) => {
   thumbnailStorage.setFromCanvas(String(id.value), canvas)
-})
+}
 
-watch(editor, (editor, _prev, onCleanup) => {
-  if (!editor) return
+watch(sync, (sync, _prev, onCleanup) => {
+  if (!sync) return
   const abort = new AbortController()
   const bumpUpdatedAt = useDebounceFn(
     () => {
@@ -51,14 +51,14 @@ watch(editor, (editor, _prev, onCleanup) => {
     UPDATED_AT_DEBOUNCE_MS,
     { maxWait: UPDATED_AT_MAX_WAIT_MS },
   )
-  editor.sync!.addEventListener('change', bumpUpdatedAt, { signal: abort.signal })
+  sync.addEventListener('change', bumpUpdatedAt, { signal: abort.signal })
   onCleanup(abort.abort.bind(abort))
 })
 </script>
 
 <template>
   <VideoEditorDocError v-if="error" backUrl="/video-editor/" />
-  <VideoEditorDoc v-else-if="editor" class="fullscreen-app" :editor>
+  <VideoEditorDoc v-else-if="sync" class="fullscreen-app" :sync :onUpdateThumbnail>
     <template #header-start>
       <router-link to="/" class="nav-brand mt-[-6px] px-2 flex-shrink-0" :title="$t('close_project')">
         <span class="sr-only">{{ $t('close_project') }}</span>

@@ -9,9 +9,8 @@ import { VideoEditorUI } from '../components/video-editor-ui.jsx'
 import styles from '../css/index.module.css'
 import { fromVue, toVue } from '../document-views/vue/utils.ts'
 import { LocalSync as VideoEditorLocalStore_ } from '../sync/index.ts'
-import { VideoEditor } from '../video-editor.ts'
 
-import { editorToVue } from './vue-video-editor.ts'
+import { VueVideoEditor } from './vue-video-editor.ts'
 
 export * from '../constants.ts'
 
@@ -43,12 +42,12 @@ export default Vue.defineComponent({
   },
   emits: ['error'],
   setup(props, ctx) {
-    const editor = props.editor
-      ? editorToVue(props.editor, false)
-      : new VideoEditorVue({
-          sync: props.sync,
-          assets: props.assets,
-        })
+    const editor = new VueVideoEditor(
+      props.editor ?? {
+        sync: props.sync,
+        assets: props.assets,
+      },
+    )
     const container = Vue.ref<HTMLElement>()
 
     const children = {
@@ -105,16 +104,8 @@ export default Vue.defineComponent({
   },
 })
 
-/* eslint-disable no-constructor-return -- return object adapted for vue */
-class VideoEditorVue extends VideoEditor {
-  constructor(...args: ConstructorParameters<typeof pub.VideoEditor>) {
-    super(...args)
-    return editorToVue(this, true) as VideoEditor
-  }
-}
-/* eslint-enable no-constructor-return */
-
-export { VideoEditorVue as VideoEditor }
+export { VueVideoEditor as VideoEditor } from './vue-video-editor.ts'
+export { VueDocument as Document } from '../document-views/vue/vue-document.ts'
 
 export class VideoEditorLocalStore extends VideoEditorLocalStore_ {
   readonly #canUndo = toVue(() => super.canUndo)

@@ -1,4 +1,3 @@
-import { createEffectScope } from 'fine-jsx'
 import * as Vue from 'vue'
 
 import type * as pub from '#core'
@@ -30,7 +29,6 @@ export interface VueTypeMap {
 
 export class VueDocument extends DocumentView<VueTypeMap> implements pub.Document {
   readonly vueScope = Vue.effectScope()
-  readonly fineJsxScope = createEffectScope()
 
   declare resolution: pub.Document['resolution']
   declare frameRate: pub.Document['frameRate']
@@ -104,7 +102,7 @@ export class VueDocument extends DocumentView<VueTypeMap> implements pub.Documen
   }
 
   dispose(): void {
-    this.doc.dispose()
+    this.vueScope.stop()
     super.dispose()
   }
 }

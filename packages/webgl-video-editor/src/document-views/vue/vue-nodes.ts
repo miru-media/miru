@@ -55,7 +55,7 @@ export class VueNodeView<T extends pub.AnyNode> extends NodeView<VueDocument, T>
   }
 
   dispose(deep?: boolean): void {
-    this.original.dispose(deep)
+    if (!this.docView.isDisposed) this.original.dispose(deep)
     super.dispose()
     this.#scope.stop()
   }

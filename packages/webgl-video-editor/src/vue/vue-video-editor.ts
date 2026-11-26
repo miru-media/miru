@@ -5,87 +5,153 @@ import type * as pub from '#core'
 
 import { toVue } from '../document-views/vue/utils.ts'
 import { VueDocument } from '../document-views/vue/vue-document.ts'
+import { VideoEditor } from '../video-editor.ts'
 
 import { VueSelection } from './selection.ts'
 
-type EditorStaticProps = '_editor' | 'doc' | 'sync' | 'canvas' | 'effectRenderer' | 'selection'
-type EditorMethodProps =
-  // eslint-disable-next-line @typescript-eslint/no-unsafe-function-type -- needed
-  keyof { [P in keyof pub.VideoEditor as pub.VideoEditor[P] extends Function ? P : never]: unknown }
-type EditorReactiveProps = Exclude<keyof pub.VideoEditor, EditorStaticProps | EditorMethodProps>
+export class VueVideoEditor implements pub.VideoEditor {
+  readonly #fineJsxScope = createEffectScope()
+  readonly #ownsEditor: boolean
 
-type VueVideoEditorRaw = {
-  sync?: pub.VideoEditorDocumentSync | undefined
-} & {
-  [P in EditorReactiveProps]: Vue.Ref<pub.VideoEditor[P]>
-} & {
-  [P in EditorStaticProps]:
-    | (undefined extends pub.VideoEditor[P] ? undefined : never)
-    | (pub.VideoEditor[P] & ReturnType<(typeof Vue)['markRaw']>)
-} & {
-  [P in EditorMethodProps]: pub.VideoEditor[P]
+  /** @internal */
+  _editor: VideoEditor
+  doc: VueDocument
+  readonly sync: pub.VideoEditor['sync']
+  readonly canvas: pub.VideoEditor['canvas']
+
+  selection!: pub.VideoEditor['selection']
+  effectRenderer!: pub.VideoEditor['effectRenderer']
+
+  declare readonly _showStats: pub.VideoEditor['_showStats']
+  declare readonly activeAssetBin: pub.VideoEditor['activeAssetBin']
+  declare readonly currentTime: pub.VideoEditor['currentTime']
+  declare readonly effects: pub.VideoEditor['effects']
+  declare readonly exportProgress: pub.VideoEditor['exportProgress']
+  declare readonly playback: pub.VideoEditor['playback']
+  get tracks(): pub.VideoEditor['tracks'] {
+    return this.doc.timeline.children
+  }
+  declare readonly viewportContainerSize: pub.VideoEditor['viewportContainerSize']
+  declare readonly viewportSize: pub.VideoEditor['viewportSize']
+  declare readonly canvasZoom: pub.VideoEditor['canvasZoom']
+  declare readonly timelineZoom: pub.VideoEditor['timelineZoom']
+  declare readonly isMobileWorkspace: pub.VideoEditor['isMobileWorkspace']
+
+  declare secondsToPixels: pub.VideoEditor['secondsToPixels']
+  declare pixelsToSeconds: pub.VideoEditor['pixelsToSeconds']
+  declare seekTo: pub.VideoEditor['seekTo']
+  declare addTrack: pub.VideoEditor['addTrack']
+  declare replaceClipAsset: pub.VideoEditor['replaceClipAsset']
+  declare createClipInitWithAsset: pub.VideoEditor['createClipInitWithAsset']
+  declare createMediaAsset: pub.VideoEditor['createMediaAsset']
+  declare action: pub.VideoEditor['action']
+  declare importJson: pub.VideoEditor['importJson']
+  declare export: pub.VideoEditor['export']
+  declare generateId: pub.VideoEditor['generateId']
+  declare getPartId: pub.VideoEditor['getPartId']
+
+  constructor(options: { editor: pub.VideoEditor } | pub.VideoEditorOptions) {
+    Vue.markRaw(this)
+
+    if ('editor' in options && typeof options.editor === 'object') {
+      this._editor = options.editor._editor
+      this.#ownsEditor = false
+    } else {
+      this._editor = new VideoEditor(options as pub.VideoEditorOptions)
+      this.#ownsEditor = true
+    }
+
+    const editor = this._editor
+    const doc = (this.doc = editor.doc instanceof VueDocument ? editor.doc : new VueDocument(editor))
+    const fineJsxScope = this.#fineJsxScope
+
+    this.sync = editor.sync && Vue.markRaw(editor.sync)
+    this.canvas = editor.canvas
+
+    doc.vueScope.run(() => {
+      this.effectRenderer = Vue.markRaw(editor.effectRenderer)
+      this.selection = new VueSelection(doc, editor.selection)
+
+      Vue.onScopeDispose(() => {
+        if (fineJsxScope.active) fineJsxScope.stop()
+      })
+
+      fineJsxScope.run(() => {
+        this.#defineReactive('currentTime', () => editor.currentTime)
+        this.#defineReactive('effects', () => editor.effects)
+        this.#defineReactive('exportProgress', () => editor.exportProgress)
+        this.#defineReactive('viewportContainerSize', () => editor.viewportContainerSize)
+        this.#defineReactive('viewportSize', () => editor.viewportSize)
+        this.#defineReactive('isMobileWorkspace', () => editor.isMobileWorkspace)
+        this.#defineReactive('canvasZoom', () => editor.canvasZoom)
+        this.#defineReactive('timelineZoom', () => editor.timelineZoom)
+        this.#defineReactive('playback', () => editor.playback)
+        this.#defineReactive(
+          '_showStats',
+          () => editor._showStats,
+          (value) => (this._editor._showStats = !!value),
+        )
+        this.#defineReactive(
+          'activeAssetBin',
+          () => editor.activeAssetBin,
+          (value) => (editor.activeAssetBin = value),
+        )
+      })
+    })
+  }
+
+  addMediaClip(asset: pub.MediaAsset): pub.AnyClip {
+    return this.doc._getNode(this._editor.addMediaClip(asset))
+  }
+
+  splitClip(clip: pub.AnyClip, time: number): [pub.AnyClip, pub.AnyClip] | undefined {
+    const newClips = this._editor.splitClip(clip, time)
+    const docView = this.doc
+    return newClips && [docView._getNode(newClips[0]), docView._getNode(newClips[1])]
+  }
+
+  #defineReactive<K extends keyof this>(
+    key: K,
+    getter: () => this[K],
+    setter?: (newValue: this[K]) => unknown,
+  ): void {
+    const _ref = toVue(getter, setter)
+    Object.defineProperty(this, key, { get: () => _ref.value, enumerable: true })
+  }
+
+  dispose(): void {
+    this.#fineJsxScope.stop()
+    this.selection.dispose()
+    this.doc.dispose()
+    if (this.#ownsEditor) this._editor.dispose()
+    this._editor = this.doc = undefined as never
+  }
+
+  [Symbol.dispose](): void {
+    this.dispose()
+  }
 }
 
-export const editorToVue = (editor: pub.VideoEditor, ownsEditor: boolean): pub.VideoEditor => {
-  const fineJsxScope = createEffectScope()
-  const docView = new VueDocument(editor)
-  const selection = new VueSelection(docView, editor.selection)
-
-  return fineJsxScope.run(() =>
-    Vue.reactive<VueVideoEditorRaw>({
-      _editor: Vue.markRaw(editor._editor),
-      doc: docView,
-      sync: editor.sync && Vue.markRaw(editor.sync),
-      canvas: editor.canvas,
-      effectRenderer: Vue.markRaw(editor.effectRenderer),
-      currentTime: toVue(() => editor.currentTime),
-      tracks: toVue(() => docView.timeline.children),
-      selection,
-      effects: toVue(() => editor.effects),
-      exportProgress: toVue(() => editor.exportProgress),
-      viewportContainerSize: toVue(() => editor.viewportContainerSize),
-      viewportSize: toVue(() => editor.viewportSize),
-      isMobileWorkspace: toVue(() => editor.isMobileWorkspace),
-      canvasZoom: toVue(() => editor.canvasZoom),
-      timelineZoom: toVue(() => editor.timelineZoom),
-      playback: toVue(() => editor.playback),
-      _showStats: toVue(
-        () => editor._showStats,
-        (value) => (editor._showStats = value),
-      ),
-      activeAssetBin: toVue(
-        () => editor.activeAssetBin,
-        (value) => (editor.activeAssetBin = value),
-      ),
-
-      seekTo: editor.seekTo.bind(editor),
-      createClipInitWithAsset: editor.createClipInitWithAsset.bind(editor),
-      addMediaClip: (asset: pub.MediaAsset) => docView._getNode(editor.addMediaClip(asset)),
-      async createMediaAsset(source: string | Blob) {
-        return await editor.createMediaAsset(source)
-      },
-      splitClip(clip: pub.AnyClip, time: number) {
-        const newClips = editor.splitClip(clip, time)
-        return newClips && [docView._getNode(newClips[0]), docView._getNode(newClips[1])]
-      },
-      replaceClipAsset: editor.replaceClipAsset.bind(editor),
-      action: editor.action.bind(editor),
-      importJson: editor.importJson.bind(editor),
-      export: editor.export.bind(editor),
-      secondsToPixels: editor.secondsToPixels.bind(editor),
-      pixelsToSeconds: editor.pixelsToSeconds.bind(editor),
-      addTrack: editor.addTrack.bind(editor),
-      generateId: editor.generateId.bind(editor),
-      getPartId: editor.getPartId.bind(editor),
-
-      dispose(): void {
-        fineJsxScope.stop()
-        selection.dispose()
-        if (ownsEditor) editor.dispose()
-      },
-      [Symbol.dispose](): void {
-        this.dispose()
-      },
-    }),
-  )
-}
+for (const key of [
+  'action',
+  'addMediaClip',
+  'addTrack',
+  'createClipInitWithAsset',
+  'createMediaAsset',
+  'export',
+  'generateId',
+  'getPartId',
+  'importJson',
+  'pixelsToSeconds',
+  'replaceClipAsset',
+  'secondsToPixels',
+  'seekTo',
+  'splitClip',
+] satisfies (keyof pub.VideoEditor)[])
+  VueVideoEditor.prototype[key] = function (...args: any[]): any {
+    const editor = this._editor
+    return editor[key](
+      // @ts-expect-error -- ts(2556)
+      ...args,
+    )
+  }

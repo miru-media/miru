@@ -12,14 +12,22 @@ import IntroModal from './info-modal.vue'
 import { state } from './state.ts'
 import { ARROW_KEY_DELTA_S } from 'shared/video/constants.ts'
 import { IS_LIKE_MAC } from 'shared/user-agent.ts'
+import { useEditorThumbnail } from './utils.ts'
 
-const { sync, editor: editorProp } = defineProps<{
+const {
+  sync,
+  editor: editorProp,
+  onUpdateThumbnail,
+} = defineProps<{
   sync?: VideoEditorDocumentSync
   assets?: VideoEditorAssetStore
   editor?: VideoEditor
+  onUpdateThumbnail?: (canvas: HTMLCanvasElement | OffscreenCanvas) => void
 }>()
 
 const editorRef = ref<VideoEditor>()
+
+if (onUpdateThumbnail) useEditorThumbnail(() => editorRef.value?._editor, onUpdateThumbnail)
 
 if (!import.meta.env.SSR) {
   // Keyboard shortcuts

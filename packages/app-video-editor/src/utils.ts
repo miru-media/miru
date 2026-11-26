@@ -23,7 +23,7 @@ export const useEditorThumbnail = (
 
         const fitSize = fit(editor.canvas, THUMBNAIL_SIZE, 'cover')
 
-        editor.playback.renderView.render()
+        editor._editor.playback.renderView.render()
         context.drawImage(editor.canvas, fitSize.x, fitSize.y, fitSize.width, fitSize.height)
         fn(canvas)
       } catch (error: unknown) {

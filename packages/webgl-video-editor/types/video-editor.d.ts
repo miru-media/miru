@@ -15,9 +15,14 @@ import type {
 } from './core.d.ts'
 import type * as Schema from './schema'
 
+export interface VideoEditorOptions {
+  sync?: VideoEditorDocumentSync
+  assets?: VideoEditorAssetStore
+}
+
 // eslint-disable-next-line @typescript-eslint/no-extraneous-class -- false positive
 export class VideoEditor {
-  constructor(options?: { sync?: VideoEditorDocumentSync; assets?: VideoEditorAssetStore })
+  constructor(options?: VideoEditorOptions)
 }
 
 export interface VideoEditor {
