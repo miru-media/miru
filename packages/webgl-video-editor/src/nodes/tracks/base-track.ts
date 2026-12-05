@@ -28,8 +28,8 @@ export abstract class BaseTrack<T extends Schema.AnyTrack, TChild extends pub.An
     return this.#duration.value
   }
 
-  declare _link: Ref<Schema.NodeLink | undefined>
-  get link(): Schema.NodeLink | undefined {
+  declare _link: Ref<pub.NodeLink<pub.AnyTrack> | undefined>
+  get link(): pub.NodeLink<pub.AnyTrack> | undefined {
     return this._link.value
   }
 

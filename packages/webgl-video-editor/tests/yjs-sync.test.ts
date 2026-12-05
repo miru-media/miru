@@ -1,22 +1,19 @@
-/* eslint-disable @typescript-eslint/no-unsafe-call -- missing YTree types in fix branch */
 import { afterEach, beforeEach, expect, test } from 'vitest'
 import * as Y from 'yjs'
-import type { YTree } from 'yjs-orderedtree'
 
-import { TIMELINE_ID } from '#constants'
 import type { Schema } from '#core'
 import type { VideoClip } from '#nodes'
 import { Rational } from 'shared/utils/math.ts'
-import { initYjsRoot, YjsSync } from 'webgl-video-editor/yjs'
+import { initYmapFromJson, YjsSync, YTREE_YMAP_KEY } from 'webgl-video-editor/yjs'
 
-import { EditDocument } from '../src/document-views/edit/edit-document.ts'
-
-import { makeTimeline, makeVideoClip, makeVideoTrack } from './utils.ts'
+import { makeAudioClip, makeTimeline, makeVideoClip, makeVideoTrack } from './utils.ts'
 
 let ydoc: Y.Doc
+let ydoc2: Y.Doc
 let sync: YjsSync
-let ytree: YTree
-let settings: Y.Map<any>
+let sync2: YjsSync
+
+let disposables: DisposableStack
 
 const clipInit = makeVideoClip({
   id: 'test-clip',
@@ -27,26 +24,38 @@ const clipInit = makeVideoClip({
 })
 const trackInit = makeVideoTrack('test-track', [clipInit])
 
+const syncToSecondYdoc = () => Y.applyUpdate(ydoc2, Y.encodeStateAsUpdate(sync.ydoc))
+
 beforeEach(() => {
+  const stack = new DisposableStack()
   ydoc = new Y.Doc()
-  sync = new YjsSync(ydoc)
-  ;({ ytree, settings } = initYjsRoot(ydoc))
+  ydoc2 = new Y.Doc()
+  sync = stack.use(new YjsSync(ydoc))
+  syncToSecondYdoc()
+  sync2 = stack.use(new YjsSync(ydoc2))
 
-  settings.set('resolution', { width: 1, height: 2 })
-  settings.set('frameRate', 60)
+  initYmapFromJson({
+    root: ydoc,
+    content: {
+      resolution: { width: 1, height: 2 },
+      frameRate: 60,
+      assets: [],
+      timeline: makeTimeline([trackInit]),
+      links: [],
+    },
+  })
 
-  ytree.createNode(
-    TIMELINE_ID,
-    trackInit.id,
-    new Y.Map(Object.entries(trackInit).filter(([key]) => key !== 'children')),
-  )
-  ytree.createNode(trackInit.id, clipInit.id, new Y.Map(Object.entries(clipInit)))
+  stack.use({
+    [Symbol.dispose]() {
+      ydoc.destroy()
+      ydoc2.destroy()
+    },
+  })
+
+  disposables = stack.move()
 })
 
-afterEach(() => {
-  ydoc.destroy()
-  sync.dispose()
-})
+afterEach(() => disposables.dispose())
 
 test('creating a sync with empty YDoc initializes it', () => {
   // not using doc from beforeEach setup
@@ -58,7 +67,9 @@ test('creating a sync with empty YDoc initializes it', () => {
     frameRate: 24,
     resolution: { height: 1080, width: 1920 },
   })
-  expect([...ydoc.getMap('ytree').keys()].sort()).toEqual(['root', 'timeline'].sort())
+
+  const ytreeMap = ydoc.getMap(YTREE_YMAP_KEY)
+  expect([...ytreeMap.keys()].sort()).toEqual(['root', 'timeline'].sort())
 
   ydoc.destroy()
 })
@@ -75,36 +86,27 @@ test('populates document from Yjs data', () => {
   } satisfies Schema.SerializedDocument)
 })
 
-test('syncs doc changes to Yjs doc', () => {
+test('syncs changes changes accross docs', () => {
   sync.doc.resolution = { width: 50, height: 100 }
   const clip = sync.doc.nodes.get<VideoClip>(clipInit.id)
-
   clip.duration = clip.duration.add(new Rational(1, 1))
 
-  const ynode = ytree.getNodeValueFromKey(clip.id) as Y.Map<any>
-  expect(ynode.get('duration')).toEqual(new Rational(2, 1).toJSON())
+  syncToSecondYdoc()
+  expect(sync2.doc.nodes.get<VideoClip>(clip.id).duration.toJSON()).toEqual(new Rational(2, 1).toJSON())
 
   clip.delete()
-  expect(() => ytree.getNodeParentFromKey(clip.id)).toThrow()
+  syncToSecondYdoc()
+  expect(sync2.doc.nodes.has(clip.id)).toBe(false)
 })
 
 test('syncs node keyframe changes', () => {
-  const ydoc2 = new Y.Doc()
-  Y.applyUpdate(ydoc2, Y.encodeStateAsUpdate(sync.ydoc))
-  const yjsRoot2 = initYjsRoot(ydoc2)
-  using sync2 = new YjsSync(yjsRoot2.ydoc)
+  const clip = sync.doc.nodes.get<VideoClip>(clipInit.id)
 
-  sync.doc.resolution = { width: 50, height: 100 }
-  using editDoc = new EditDocument(sync.doc)
-  using editClip = editDoc.nodes.get<VideoClip>(clipInit.id)
+  clip._toggleKeyframesAt(['rotate', 'translateX'], Rational.ZERO)
 
-  editClip._toggleKeyframesAt(['rotate', 'translateX'], Rational.ZERO)
+  syncToSecondYdoc()
 
-  Y.applyUpdate(ydoc2, Y.encodeStateAsUpdate(sync.ydoc))
-
-  const sync2Ynode = yjsRoot2.ytree.getNodeValueFromKey(editClip.id) as Y.Map<any>
-
-  expect(sync2Ynode.get('animations').toJSON()).toEqual({
+  expect(sync2.doc.nodes.get(clip.id).toJSON().animations).toEqual({
     rotate: {
       keyframes: [{ value: 0, dt: { value: 0, rate: 1 }, easing: 'linear' }],
     },
@@ -112,8 +114,20 @@ test('syncs node keyframe changes', () => {
       keyframes: [{ value: 0, dt: { value: 0, rate: 1 }, easing: 'linear' }],
     },
   } satisfies Schema.Base['animations'])
+})
 
-  Y.applyUpdate(sync2.ydoc, Y.encodeStateAsUpdate(sync.ydoc))
+test('syncs node links', () => {
+  syncToSecondYdoc()
+
+  const { doc } = sync
+  const clip1 = doc.nodes.get<VideoClip>(clipInit.id)
+  const clip2 = doc.createNode(makeAudioClip({ id: 'new-linked-audio-clip' }))
+
+  doc.createLink({ id: 'link-1', nodes: [clip1, clip2] })
+
+  syncToSecondYdoc()
+
+  expect(sync2.doc.nodes.get<VideoClip>(clip1.id).linkedAudio?.id).toEqual(clip2.id)
 })
 
 test('disposes sync on YDoc destroy', () => {

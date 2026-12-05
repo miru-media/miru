@@ -77,15 +77,10 @@ export const EDITOR_SELECTION_ACTIONS: pub.VideoEditorAction[] = [
     localeKey: 'delete',
     Icon: IconMsDeleteOutlineRounded,
     canPerform: RETURN_TRUE,
-    exec: (editor) => {
-      const { doc, selection } = editor._editor
-      const { nodes, gaps } = selection
-
-      // delete gaps before deleting nodes changes children the gap map IDs
-      gaps.forEach((item) => {
-        const linkedNodes = (item.node.link?.nodes ?? [item.node]).map((node) =>
-          doc.nodes.get<pub.AnyClip>(node.id),
-        )
+    exec: ({ selection }) => {
+      // delete gaps before deleting nodes changes the nodes' gap map entries
+      selection.gaps.forEach((item) => {
+        const linkedNodes = item.node.link?.nodes ?? [item.node]
         const minGap = linkedNodes.reduce(
           (acc, node) => (node.gap.value === 0 ? acc : Rational.min(acc, node.gap)),
           item.node.gap,
@@ -95,21 +90,22 @@ export const EDITOR_SELECTION_ACTIONS: pub.VideoEditorAction[] = [
         })
       })
 
-      nodes.forEach((item) => {
+      selection.nodes.forEach((item) => {
         const { link } = item
 
         const linkedNodes = link?.nodes.slice() ?? [item]
 
-        linkedNodes.forEach((linkedNode) => {
-          const node = doc.nodes.get<pub.AnyClip>(linkedNode.id)
-          const { next, parent } = node
-          next?.setGap(node.prev?.id, node.gap.add(next.gap))
+        linkedNodes.forEach((node) => {
+          const { prev, gap, next, parent } = node
 
+          next?.setGap(
+            prev?.id,
+            parent?.metadata.magnetic ? Rational.ZERO : gap.add(node.duration).add(next.gap),
+          )
           node.delete()
-          if (!parent?.head) parent?.delete()
+          if (!parent?.head && !parent?.metadata.primary) parent?.delete()
         })
       })
-
       selection.clear()
     },
   },

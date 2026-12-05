@@ -90,7 +90,7 @@ export interface Document extends Schema.DocumentSettings {
   readonly timeline: Timeline
   readonly assets: VideoEditorAssetStore
   readonly nodes: NodeMap
-  readonly links: Map<string, Schema.NodeLink>
+  readonly links: Map<string, NodeLink<AnyTrack> | NodeLink<AnyClip>>
   /** True if the video has no clips */
   readonly isEmpty: boolean
 
@@ -133,7 +133,7 @@ export interface NodeMap {
   forEach: (fn: (node: AnyNode) => unknown) => void
 }
 
-export interface BaseNode extends Omit<Schema.Base, 'type' | 'effects'> {
+export interface BaseNode extends Omit<Schema.Base, 'type' | 'effects' | 'metadata'> {
   readonly doc: Document
   readonly parent?: AnyParentNode
   readonly index: number
@@ -141,6 +141,7 @@ export interface BaseNode extends Omit<Schema.Base, 'type' | 'effects'> {
   next: AnyNode | undefined
   enabled: boolean
   effects: EffectList
+  metadata: NonNullable<Schema.Base['metadata']>
   readonly animations: Partial<Record<string, Animation>>
   readonly animationMap: Map<string, Animation>
 
@@ -194,9 +195,10 @@ export interface Timeline extends ParentNode<AnyTrack>, Schema.Timeline {
 export interface BaseTrack<TChild extends TrackChild> extends ParentNode<TChild> {
   readonly parent?: Timeline
   readonly duration: Rational
-  readonly link: Schema.NodeLink | undefined
+  readonly link: NodeLink<AnyTrack> | undefined
   prev: AnyTrack | undefined
   next: AnyTrack | undefined
+  metadata: NonNullable<Schema.BaseTrack['metadata']>
 }
 export interface VideoTrack extends BaseTrack<AnyVideoClip>, Schema.VideoTrack {
   toJSON: () => Schema.VideoTrack
@@ -230,7 +232,7 @@ export interface BaseClip<T extends string = string> extends TrackChild, Schema.
   readonly isInPresentationTime: boolean
   readonly isInPlayableTime: boolean
   readonly mediaSize: { width: number; height: number }
-  readonly link: Schema.NodeLink | undefined
+  readonly link: NodeLink<AnyClip> | undefined
 }
 
 export interface VideoClip
@@ -278,6 +280,13 @@ export type AnyVideoNode = Timeline | VideoTrack | AnyVideoClip
 export type AnyAudioNode = Timeline | AudioTrack | AudioClip
 
 export type Linkable = AnyTrack | AnyClip
+
+export interface NodeLink<T extends Linkable = Linkable> {
+  id: string
+  nodes: T[]
+}
+
+export type AnyNodeLink = NodeLink<AnyTrack> | NodeLink<AnyClip>
 
 interface BaseAsset<T extends string = string> extends Schema.BaseAsset<T> {
   store: VideoEditorAssetStore
@@ -359,6 +368,13 @@ export interface Selection {
   gaps: GapSelection[]
   /** An array of the selected nodes and gaps */
   items: SelectionItem[]
+  /** The set of ids of nodes that are directly selected or linked to a selected node */
+  linkedNodeIds: Set<string>
+  /**
+   * The set of ids of gaps that are directly selected or belong to a node that's linked to a selected gap's
+   * node
+   */
+  linkedGapIds: Set<string>
   /** Add the clip with the given ID to the selection */
   addNode: (id: string) => void
   /** Add the gap before the clip with the given ID to the selection */
@@ -467,6 +483,8 @@ export interface Rational {
   isEqualTo: (other: Schema.Rational) => boolean
   isLte: (other: Schema.Rational) => boolean
   isGte: (other: Schema.Rational) => boolean
+  onlyPositive: () => Rational
+  onlyNegative: () => Rational
   clamp: (min: Schema.Rational, max: Schema.Rational) => Rational
   valueOf: () => number
   toJSON: () => { value: number; rate: number }

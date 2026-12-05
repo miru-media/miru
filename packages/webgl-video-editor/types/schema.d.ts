@@ -30,9 +30,9 @@ export interface NodeRef {
 type AssetRef = Pick<AnyAsset, 'id' | 'type'>
 
 export type Linkable = AnyTrack | AnyClip
-export interface NodeLink {
+export interface NodeLink<T extends Linkable = Linkable> {
   id: string
-  nodes: Pick<Linkable, 'id' | 'type'>[]
+  nodes: Pick<T, 'id' | 'type'>[]
 }
 
 type CubicBezierPoints = readonly [x1: number, y1: number, x2: number, y2: number]
@@ -180,11 +180,19 @@ export interface AssetSchemasByType {
 
 export type AnyAsset = AssetSchemasByType[keyof AssetSchemasByType]
 
-export interface VideoTrack extends Base {
+interface BaseTrack extends Omit<Base, 'metadata'> {
+  metadata?: {
+    [index: string]: unknown
+    magnetic?: boolean
+    primary?: boolean
+  }
+}
+
+export interface VideoTrack extends BaseTrack {
   type: 'track:video'
 }
 
-export interface AudioTrack extends Base {
+export interface AudioTrack extends BaseTrack {
   type: 'track:audio'
 }
 

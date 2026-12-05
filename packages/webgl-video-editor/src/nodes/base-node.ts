@@ -202,10 +202,11 @@ export abstract class BaseNode<
     const fromIndex = this.index
     const newParent = parentId ? (this.doc.nodes.get(parentId) as unknown as TParent) : undefined
 
-    if (fromParent && fromParent.id !== parentId) fromParent._unlinkChild(this as any)
-
     if (position) newParent?._positionChildAt(this as any, position.index)
-    else (this as NonReadonly<typeof this>).parent = undefined
+    else {
+      fromParent?._unlinkChild(this as any)
+      ;(this as NonReadonly<typeof this>).parent = undefined
+    }
 
     this.doc.emit(
       new NodeMoveEvent(
@@ -220,26 +221,33 @@ export abstract class BaseNode<
   }
 
   toJSON(): Pick<T, keyof Schema.Base> {
-    return {
+    const json: Pick<T, keyof Schema.Base> = {
       id: this.id,
       type: this.type,
       name: this.name,
       enabled: this.enabled,
-      effects: this.effects.toJSON(),
-      animations: this._fields().reduce<Schema.Base['animations']>((acc, { key, flags }) => {
-        if (!(flags & NODE_FIELD_FLAGS.Animatable)) return acc
-
-        const json = this.animations[key]?.toJSON()
-        if (json) {
-          const result: any = acc ?? {}
-          result[key] = json
-          return result
-        }
-        return acc
-      }, undefined),
       color: this.color,
       metadata: this.metadata,
     }
+
+    const effects = this.effects.toJSON()
+    if (effects) json.effects = effects
+
+    const animations = this._fields().reduce<Schema.Base['animations']>((acc, { key, flags }) => {
+      if (!(flags & NODE_FIELD_FLAGS.Animatable)) return acc
+
+      const json = this.animations[key]?.toJSON()
+      if (json) {
+        const result: any = acc ?? {}
+        result[key] = json
+        return result
+      }
+      return acc
+    }, undefined)
+
+    if (animations) json.animations = animations
+
+    return json
   }
 
   readonly isNode = true

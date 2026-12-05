@@ -430,7 +430,7 @@ export class YjsSync extends EventTarget implements pub.VideoEditorDocumentSync 
         return
       // metadata is stored as a YMap of values
       case 'metadata': {
-        const newMetadata = node.metadata ?? {}
+        const newMetadata = node.metadata
         const metadataYmap = ynode.get('metadata') as Y.Map<unknown>
 
         updateYmap(metadataYmap, newMetadata)

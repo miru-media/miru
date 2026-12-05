@@ -77,20 +77,32 @@ export const Clip = ({
 
   const boxEdges_ = useClipEdges(editor, clip)
   const boxEdges = computed(() => {
+    let offset = 0
     const assetDragTarget = editor.assetDrag.target
+
     if (
-      !assetDragTarget ||
-      assetDragTarget.before ||
-      assetDragTarget.trackId !== clip.parent?.id ||
-      assetDragTarget.index > clip.index
-    )
-      return boxEdges_.value
+      assetDragTarget &&
+      !assetDragTarget.before &&
+      assetDragTarget.trackId === clip.parent?.id &&
+      assetDragTarget.index <= clip.index &&
+      assetDragTarget.overlap
+    ) {
+      offset = editor.secondsToPixels(assetDragTarget.overlap)
+    }
 
-    const { time, duration } = assetDragTarget
-    const deltaPx = editor.secondsToPixels(Math.max(0, time + duration - clip.time.start))
-    const { left, right } = boxEdges_.value
+    const { drag } = editor
+    const draggedClipOriginal = drag.linkedClips.get(clip.id)
 
-    return { left: left + deltaPx, right: right + deltaPx }
+    if (draggedClipOriginal) {
+      const { time } = draggedClipOriginal
+      const dragDelta = drag.inputDelta.valueOf()
+      const start = time.start + dragDelta
+
+      return { left: editor.secondsToPixels(start), right: editor.secondsToPixels(start + time.duration) }
+    }
+
+    const edges = boxEdges_.value
+    return offset ? { left: edges.left + offset, right: edges.right + offset } : edges
   })
 
   const maybeClearSelection = () => {
@@ -135,7 +147,7 @@ export const Clip = ({
         tabindex="0"
         onClick={selectGap}
         onFocus={selectGap}
-        hidden={() => clip.gap.value <= 0}
+        hidden={() => clip.gap.value <= 0 || editor.drag.isActive()}
         class={() => [styles.clipGap, editor.selection.linkedGapIds.has(clip.id) && styles.isSelected]}
         style={() => `
         --clip-box-left: ${editor.secondsToPixels(clip.prev?.time.end ?? 0)}px;

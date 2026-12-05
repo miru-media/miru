@@ -1,5 +1,7 @@
+import type * as pub from '#core'
 import type { Schema } from '#core'
 import type { Base } from '#schema'
+import { Rational } from 'shared/utils'
 
 const makeBase = <T extends Schema.AnyNode['type']>(
   id: string,
@@ -123,7 +125,7 @@ export const tracksFromString = (str: string, { rate = 1 } = {}) => {
           curClip = (type === 'v' ? makeVideoClip : makeAudioClip)({
             id: char,
             duration: { value: 0, rate },
-            gap: { value: prevGap, rate },
+            gap: prevGap ? { value: prevGap, rate } : undefined,
           })
           prevGap = 0
           track.children.push(curClip as any)
@@ -136,4 +138,23 @@ export const tracksFromString = (str: string, { rate = 1 } = {}) => {
     })
 
   return tracks
+}
+
+export const timelineToString = (timeline: pub.Timeline) => {
+  const { frameRate, duration } = timeline.doc
+  const toDocRateValue = (rational: pub.Rational) => rational.toRate(frameRate).value
+  const timelineDuration = toDocRateValue(new Rational(duration, 1))
+
+  return timeline.children
+    .map((track) => {
+      const clips: string[] = new Array(timelineDuration).fill(' ')
+      track.children.forEach((clip) => {
+        const start = toDocRateValue(clip.timeRational.start)
+        const end = toDocRateValue(clip.timeRational.end)
+        for (let i = start; i < end; i++) clips[i] = clip.id
+      })
+
+      return `${track.isVideo() ? 'v' : 'a'} [${[...clips].map((id) => id || ' ').join('')}]`
+    })
+    .join('\n')
 }

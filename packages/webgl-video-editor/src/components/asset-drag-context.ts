@@ -17,7 +17,15 @@ import '@interactjs/auto-scroll'
 import '@interactjs/pointer-events'
 
 type Target =
-  | { trackId: string; index: number; before: false; time: number; asset: pub.AnyAsset; duration: number }
+  | {
+      trackId: string
+      index: number
+      before: false
+      time: number
+      asset: pub.AnyAsset
+      duration: number
+      overlap: number
+    }
   | {
       beforeTrackId: string
       index: number
@@ -69,10 +77,11 @@ export class AssetDragContext {
           ),
     )
     const duration = asset.type === 'asset:media:av' ? asset.duration : DEFAULT_STILL_CLIP_DURATION_S
+    const overlap = Math.max(0, time + duration - (clipAtTarget?.time.start ?? 0))
 
     return target.before
       ? { beforeTrackId: target.id, index, before: true, time, asset, duration }
-      : { trackId: target.id, index, before: false, time, asset, duration }
+      : { trackId: target.id, index, before: false, time, asset, duration, overlap }
   })
   cursorContainer = document.createElement('div')
 
@@ -229,7 +238,7 @@ export class AssetDragContext {
 
     this.#assetId.value = asset.id
     this.cursorContainer.setAttribute('data-active', '')
-    this.#dragCoords.value = { x: event.clientX, y: event.clientY }
+    this.#dragCoords.value = event.client
   }
 
   #onDragMove(event: DragEvent): void {
@@ -254,14 +263,15 @@ export class AssetDragContext {
 
   #onDropMove(event: DropEvent): void {
     const coords = event.dragEvent.client
-    const timelineElement = this.#editor._editor._timelineScroller.value
+    const editor = this.#editor._editor
+    const timelineElement = editor._timelineContainer.value
     const trackElement = event.target.matches('[data-track-id],[data-before-track-id]')
       ? event.target
       : undefined
     const { left, top } = timelineElement?.getBoundingClientRect() ?? { left: 0, top: 0 }
     const targetTrack = this.#targetTrack
 
-    this.#dragOffsetPx.value = { x: coords.x - left, y: coords.y - top }
+    this.#dragOffsetPx.value = { x: coords.x - left - editor._timelineOffset.value, y: coords.y - top }
 
     if (trackElement) {
       const { trackId, beforeTrackId } = trackElement.dataset
@@ -283,52 +293,56 @@ export class AssetDragContext {
   }
 
   #onDrop(): void {
-    const target = this.#target.value
-    if (!target) return
+    this.#editor._editor._transact(() => {
+      const target = this.#target.value
+      if (!target) return
 
-    const { asset } = target
-    if (asset.type !== 'asset:media:av' && asset.type !== 'asset:media:image') return
+      const { asset } = target
+      if (asset.type !== 'asset:media:av' && asset.type !== 'asset:media:image') return
 
-    const editor = this.#editor
-    const { doc } = editor
+      const editor = this.#editor
+      const { doc } = editor
 
-    let track
+      let track
 
-    if (target.before) {
-      const beforeTrack = doc.nodes.get(target.beforeTrackId) as pub.AnyTrack | undefined
+      if (target.before) {
+        const beforeTrack = doc.nodes.get(target.beforeTrackId) as pub.AnyTrack | undefined
 
-      track = doc.createNode({
-        id: editor.generateId(),
-        type: asset.isVideo() ? 'track:video' : 'track:audio',
-      })
-      track.move({ parentId: doc.timeline.id, index: beforeTrack?.index ?? doc.timeline.count })
+        track = doc.createNode({
+          id: editor.generateId(),
+          type: asset.isVideo() ? 'track:video' : 'track:audio',
+        })
+        track.move({ parentId: doc.timeline.id, index: beforeTrack?.index ?? doc.timeline.count })
 
-      // always create linked audio tracks for video tracks
-      // TODO: reconsider when improving linking UX
-      if (track.isVideo()) {
-        const audioTrack = doc.createNode({ id: editor.generateId(), type: 'track:audio' })
-        doc.createLink({ id: editor.generateId(), nodes: [track, audioTrack] })
+        // always create linked audio tracks for video tracks
+        // TODO: reconsider when improving linking UX
+        if (track.isVideo()) {
+          const audioTrack = this.#createNodeAndLink(track, { id: editor.generateId(), type: 'track:audio' })
+          audioTrack.move({ parentId: track.parent!.id, index: track.index + 1 })
+        }
+      } else {
+        track = doc.nodes.get(target.trackId) as pub.AnyTrack | undefined
       }
-    } else track = doc.nodes.get(target.trackId) as pub.AnyTrack | undefined
 
-    if (!track) return
+      if (!track) return
 
-    const clip = doc.createNode(editor.createClipInitWithAsset(asset, track.isVideo() ? 'video' : 'audio'))
+      const clip = doc.createNode(editor.createClipInitWithAsset(asset, track.isVideo() ? 'video' : 'audio'))
+      const newStart = Rational.fromDecimal(target.time, doc.frameRate)
 
-    moveAndFillGaps(
-      clip,
-      { parentId: track.id, index: target.index },
-      Rational.fromDecimal(target.time, doc.frameRate),
-    )
+      moveAndFillGaps(clip, { parentId: track.id, index: target.index }, newStart)
 
-    // TODO: reconsider when improving linking UX
-    if (asset.isVideo() && asset.isAudio() && track.link) {
-      const audioClip = doc.createNode(editor.createClipInitWithAsset(asset, 'audio'))
-      audioClip.move({ parentId: track.link.id, index: target.index })
-      doc.createLink({ id: editor.generateId(), nodes: [clip, audioClip] })
-    }
+      // TODO: reconsider when improving linking UX
+      if (asset.isVideo() && asset.isAudio()) {
+        const audioTrack = track.link?.nodes.find((track) => track.isAudio())
+        if (audioTrack) {
+          const audioClip = this.#createNodeAndLink(clip, editor.createClipInitWithAsset(asset, 'audio'))
 
-    editor.selection.addNode(clip.id)
+          moveAndFillGaps(audioClip, { parentId: audioTrack.id, index: target.index }, newStart)
+        }
+      }
+
+      editor.selection.addNode(clip.id)
+    })
   }
 
   #onDropDeactivate(event: DropEvent): void {
@@ -338,6 +352,14 @@ export class AssetDragContext {
   #getAssetFromDragEvent(event: InteractPointerEvent | DragEvent): pub.AnyAsset | undefined {
     const { assetId } = (event.currentTarget as HTMLElement).dataset
     return assetId ? this.#editor.doc.assets.getAsset(assetId) : undefined
+  }
+
+  #createNodeAndLink<T extends pub.Linkable, U extends pub.Schema.Linkable>(node: T, init: U) {
+    const { doc } = node
+    const newNode = doc.createNode(init)
+    doc.createLink({ id: this.#editor.generateId(), nodes: [node, newNode] })
+
+    return newNode
   }
 
   dispose(): void {

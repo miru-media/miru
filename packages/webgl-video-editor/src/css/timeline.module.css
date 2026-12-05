@@ -131,11 +131,13 @@
 }
 
 .clipDragTrackSpace {
+  composes: track;
   height: 0.675rem;
 
   &.active::after {
     position: absolute;
     inset: 0.25rem 0.5rem;
+    height: 0.25rem;
     content: '';
     background-color: var(--yellow-dark);
     border-radius: 999px;

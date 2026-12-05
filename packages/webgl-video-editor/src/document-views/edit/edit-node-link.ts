@@ -9,6 +9,7 @@ import type { EditDocument, ViewTypeMap } from './edit-document.ts'
 
 export namespace EditNodeLink {
   export type Linkable = pub.AnyTrack | pub.AnyClip
+  export type Any = pub.AnyTrack | pub.AnyClip
 }
 
 export class EditNodeLink<T extends EditNodeLink.Linkable = EditNodeLink.Linkable>

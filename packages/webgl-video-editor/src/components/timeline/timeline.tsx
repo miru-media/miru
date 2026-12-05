@@ -260,8 +260,8 @@ export const Timeline = ({
                     class={() => [
                       styles.clipDragTrackSpace,
                       editor.drag.isActive() &&
-                        editor.drag.targetTrack.id === undefined &&
-                        editor.drag.targetTrack.before &&
+                        editor.drag.targetTrack?.id === undefined &&
+                        editor.drag.targetTrack?.before &&
                         styles.active,
                     ]}
                   >
@@ -282,10 +282,12 @@ export const Timeline = ({
 
       {() => editor.isMobileWorkspace && <Playhead />}
 
-      {() =>
-        editor.assetDrag.asset &&
-        !editor.assetDrag.timelineHasDrag && <div class={styles.timelineDropzoneIndicator} />
-      }
+      <>
+        {() =>
+          editor.assetDrag.asset &&
+          !editor.assetDrag.timelineHasDrag && <div class={styles.timelineDropzoneIndicator} />
+        }
+      </>
     </div>
   )
 }

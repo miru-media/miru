@@ -49,8 +49,8 @@ export class Document implements pub.Document {
   declare parent?: undefined
 
   nodes = new NodeMap()
-  readonly #links = ref(new Map<string, Schema.NodeLink>())
-  get links(): Map<string, Schema.NodeLink> {
+  readonly #links = ref(new Map<string, pub.AnyNodeLink>())
+  get links(): Map<string, pub.AnyNodeLink> {
     return this.#links.value
   }
 
@@ -161,28 +161,33 @@ export class Document implements pub.Document {
   #setNodeLinkProps(link: Schema.NodeLink, clear = false): void {
     const newLink = clear ? undefined : link
     link.nodes.forEach((n) => {
-      this.nodes.get<VideoTrack | AudioTrack | VideoClip /* | etc. */>(n.id)._link.value = newLink
+      this.nodes.get<VideoTrack | AudioTrack | VideoClip /* | etc. */>(n.id)._link.value = newLink as any
     })
   }
 
-  createLink(init: Schema.NodeLink) {
-    const link = { id: init.id, nodes: init.nodes.map(({ id, type }) => ({ id, type })) }
+  createLink<T extends Schema.Linkable>(init: Schema.NodeLink<T>) {
+    type NodeType = pub.NodesByType[T['type']]
+    const link: pub.NodeLink<NodeType> = {
+      id: init.id,
+      nodes: init.nodes.map(({ id }) => this.nodes.get<NodeType>(id)),
+    }
 
-    ;(this.#links.value = new Map(this.links)).set(link.id, link)
+    this.#links.value = new Map(this.links).set(link.id, link as pub.AnyNodeLink)
     this.#setNodeLinkProps(link)
     this.emit(new LinkCreateEvent(link))
     return link
   }
 
   updateLink(id: string, nodes: Schema.NodeLink['nodes']) {
-    const link = this.links.get(id)!
+    let link: pub.NodeLink = this.links.get(id)!
     const from = link.nodes
 
     if (from.length === nodes.length && from.every((n, i) => n.id === nodes[i].id)) return
 
     this.#setNodeLinkProps(link, true)
-    this.#links.value = new Map(this.links)
-    link.nodes = nodes.map(({ id, type }) => ({ id, type }))
+
+    link = { id, nodes: nodes.map(({ id }) => this.nodes.get(id)) }
+    this.#links.value = new Map(this.links).set(link.id, link as pub.AnyNodeLink)
     this.#setNodeLinkProps(link)
     this.emit(new LinkUpdateEvent(link, from))
   }
@@ -264,7 +269,10 @@ export class Document implements pub.Document {
         .filter((asset) => !asset.isBuiltIn)
         .map((asset) => asset.toJSON()),
       timeline: serialize(this.timeline),
-      links: Array.from(this.links.values()),
+      links: Array.from(this.links.values()).map((link) => ({
+        id: link.id,
+        nodes: link.nodes.map((node) => ({ id: node.id, type: node.type })),
+      })),
     }
   }
 

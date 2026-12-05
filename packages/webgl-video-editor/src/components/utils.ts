@@ -57,36 +57,30 @@ export const useClipEdges = (editor: VideoEditor, node: Pick<pub.AnyClip, 'time'
     return { left, right }
   })
 
-export const moveAndFillGaps = (
-  node: pub.AnyClip,
-  position: pub.ChildNodePosition,
-  newStart: Rational,
-  padEnd?: Rational,
-) => {
+export const moveAndFillGaps = (node: pub.AnyClip, position: pub.ChildNodePosition, newStart: Rational) => {
   const nodeAtPosition = getNodeAtTargetPosition<pub.AnyClip>(node.doc, position)
+  const newParent = node.doc.nodes.get<pub.AnyTrack>(position.parentId)
   const nodeBeforePosition = nodeAtPosition
     ? nodeAtPosition.prev
-    : node.doc.nodes.get<pub.AnyTrack>(position.parentId).children[position.index - 1]
-  const newNextNode = node === nodeAtPosition ? node.next : nodeAtPosition
+    : newParent.children[Math.max(position.index, newParent.count) - 1]
+
+  const oldNext = node.next
+  const newNext = node === nodeAtPosition ? node.next : nodeAtPosition
   const newPrevClipEnd = nodeBeforePosition?.timeRational.end ?? Rational.ZERO
 
   const startGap = Rational.max(newStart.subtract(newPrevClipEnd), Rational.ZERO)
-  let endGap =
-    newNextNode?.timeRational.start
+  const endGap =
+    newNext?.timeRational.start
       .subtract(Rational.max(newStart, newPrevClipEnd))
-      .subtract(node.duration) ?? Rational.ZERO
-  endGap = Rational.max(padEnd ? endGap.add(padEnd) : endGap, Rational.ZERO)
+      .subtract(node.duration)
+      .onlyPositive() ?? Rational.ZERO
 
   // fill gap at old position
-  node.next?.setGap(
-    node.prev?.id,
-    node.next.timeRational.start.subtract(node.prev?.timeRational.end ?? Rational.ZERO),
-  )
-
+  oldNext?.setGap(node.prev?.id, node.gap.add(node.duration).add(oldNext.gap))
   // set start gap at new position
   node.setGap(nodeBeforePosition?.id, startGap)
   // set end gap at new position
-  newNextNode?.setGap(node.id, endGap)
+  newNext?.setGap(node.id, endGap)
 
   node.move(position)
 }

@@ -41,7 +41,8 @@ export abstract class ParentNode<
   }
 
   _positionChildAt(node: TChild, index: number): void {
-    if (node.index === index && node.parent === (this as unknown as AnyParentNode)) return
+    if (node.parent !== (this as any)) node.parent?._unlinkChild(node as any)
+    else if (node.index === index) return
 
     this._dll.positionAt(node, index)
     ;(node as NonReadonly<TChild>).parent = this as unknown as TParent

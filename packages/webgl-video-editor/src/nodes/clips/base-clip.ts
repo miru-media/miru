@@ -84,8 +84,8 @@ export abstract class BaseClip<T extends Schema.AnyClip = Schema.AnyClip>
     return this._isInPlayableTime.value
   }
 
-  declare _link: Ref<Schema.NodeLink | undefined>
-  get link(): Schema.NodeLink | undefined {
+  declare _link: Ref<pub.NodeLink<pub.AnyClip> | undefined>
+  get link(): pub.NodeLink<pub.AnyClip> | undefined {
     return this._link.value
   }
 
@@ -170,13 +170,17 @@ export abstract class BaseClip<T extends Schema.AnyClip = Schema.AnyClip>
   }
 
   toJSON(): Pick<T, keyof Schema.BaseClip> {
-    return {
+    const json: Pick<T, keyof Schema.BaseClip> = {
       ...super.toJSON(),
       sourceStart: this.sourceStart,
-      mediaRef: this.mediaRef,
       duration: this.duration,
-      transition: this.transition,
     }
+
+    const { mediaRef, transition } = this
+    if (mediaRef) json.mediaRef = mediaRef
+    if (transition) json.transition = transition
+
+    return json
   }
 
   _visualToJSON<T extends Extract<Schema.AnyClip, Partial<Schema.VisualProps>>>(

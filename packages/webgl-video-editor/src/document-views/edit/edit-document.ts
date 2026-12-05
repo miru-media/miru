@@ -1,5 +1,4 @@
-import { createEffectScope, ref } from 'fine-jsx'
-import * as Vue from 'vue'
+import { computed, createEffectScope, ref } from 'fine-jsx'
 
 import type * as pub from '#core'
 import type { Schema } from '#core'
@@ -7,7 +6,7 @@ import type { Schema } from '#core'
 import { DocumentView, type ViewType } from '../document-view.ts'
 import { defineWrapperProps } from '../utils.ts'
 
-import { ClipDragContext } from './clip-drag-context.ts'
+import { ClipDragContext } from './clip-drag/clip-drag-context.ts'
 import { ClipResizeContext } from './clip-resize-context.ts'
 import { EditNodeLink } from './edit-node-link.ts'
 import { EditClip, EditView } from './edit-nodes.ts'
@@ -15,7 +14,7 @@ import { EditClip, EditView } from './edit-nodes.ts'
 export interface ViewTypeMap {
   timeline: EditView.Timeline
   'track:video': EditView.VideoTrack
-  'track:audio': EditView.VideoTrack
+  'track:audio': EditView.AudioTrack
   'clip:video': EditView.VideoClip
   'clip:audio': EditView.AudioClip
   'clip:image': EditView.ImageClip
@@ -28,15 +27,12 @@ export interface ViewTypeMap {
  * same prop.
  */
 export class EditDocument extends DocumentView<ViewTypeMap> implements pub.Document {
-  readonly vueScope = Vue.effectScope()
   readonly fineJsxScope = createEffectScope()
-  readonly edits = new Map<pub.AnyNode, pub.Schema.AnyNode>()
 
   declare resolution: pub.Document['resolution']
   declare frameRate: pub.Document['frameRate']
   declare readonly currentTime: pub.Document['currentTime']
   declare readonly _currentFrameTime: pub.Document['_currentFrameTime']
-  declare readonly duration: pub.Document['duration']
   declare readonly timeline: pub.Document['timeline']
   declare readonly assets: pub.Document['assets']
   declare readonly isEmpty: pub.Document['isEmpty']
@@ -57,7 +53,23 @@ export class EditDocument extends DocumentView<ViewTypeMap> implements pub.Docum
     forEach: this.doc.nodes.forEach,
   }
 
-  readonly #links = ref(new Map<string, EditNodeLink>())
+  readonly #duration = computed(() =>
+    Math.max(
+      [
+        ...[...this.clipDrag.linkedClips.values()].flatMap((dragged) => {
+          const editClip = this._getNode(dragged)
+          return [editClip, editClip.prev]
+        }),
+        ...this.timeline.children.map((track) => track.tail),
+      ].reduce((max, clip) => Math.max(clip?.time.end ?? 0, max), 0),
+      this.clipResize.docDuration.value,
+    ),
+  )
+  get duration(): number {
+    return this.#duration.value
+  }
+
+  readonly #links = ref(new Map<string, EditView.AnyNodeLink>())
 
   get links() {
     return this.#links.value
@@ -100,7 +112,9 @@ export class EditDocument extends DocumentView<ViewTypeMap> implements pub.Docum
     )
 
     this.timeline = this._getNode(doc.timeline)
-    doc.links.forEach((init) => void this.links.set(init.id, new EditNodeLink(this, init)))
+    doc.links.forEach(
+      (init) => void this.links.set(init.id, new EditNodeLink(this, init) as EditView.AnyNodeLink),
+    )
   }
 
   protected _createView<T extends pub.AnyNode>(original: T): ViewType<ViewTypeMap, T> {
@@ -163,7 +177,7 @@ export class EditDocument extends DocumentView<ViewTypeMap> implements pub.Docum
     this.#eventTarget.dispatchEvent(newEvent)
   }
 
-  createLink(init: pub.Schema.NodeLink): EditNodeLink {
+  createLink(init: pub.Schema.NodeLink): EditView.AnyNodeLink {
     this.doc.createLink(init)
     return this.links.get(init.id)!
   }
@@ -184,7 +198,7 @@ export class EditDocument extends DocumentView<ViewTypeMap> implements pub.Docum
 
     switch (event.type) {
       case 'link:create': {
-        const link = new EditNodeLink(this, linkInit)
+        const link = new EditNodeLink(this, linkInit) as EditView.AnyNodeLink
         const map = (this.#links.value = new Map(this.links))
         map.set(id, link)
 
@@ -233,6 +247,8 @@ export class EditDocument extends DocumentView<ViewTypeMap> implements pub.Docum
 
   dispose(): void {
     super.dispose()
+    this.clipDrag.cancel()
+    this.clipResize.cancel()
   }
 }
 
@@ -241,8 +257,6 @@ defineWrapperProps(EditDocument, 'doc', [
   'frameRate',
   'currentTime',
   '_currentFrameTime',
-  'duration',
-  'timeline',
   'assets',
   'isEmpty',
   'activeClipIsStalled',

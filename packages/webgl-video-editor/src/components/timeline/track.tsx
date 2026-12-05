@@ -33,6 +33,39 @@ export const Track = ({ track }: { track: pub.AnyTrack; [index: string]: unknown
           return target?.before === false && target.trackId === track.id && <AssetDragClipIndicator />
         }}
       </>
+      <>
+        {() => {
+          const { drag } = editor
+          const { result } = drag
+          if (!result) return
+
+          const dragDelta = result.isValid ? result.startDelta.valueOf() : 0
+
+          return (
+            result.isValid ? drag._resultPositionsByParent.value : drag._originalParentsToDraggedClips.value
+          )
+            .get(track.id)
+            ?.map((position) => {
+              const clip = drag.linkedClips.get(position.id)
+
+              return (
+                clip && (
+                  <div
+                    class={styles.clipDragIndicator}
+                    style={() => {
+                      const left = clip.time.start + dragDelta
+                      return `
+                      --clip-box-left: ${editor.secondsToPixels(left)}px;
+                      --clip-box-right: ${editor.secondsToPixels(left + clip.time.duration)}px;
+                      --clip-color: var(--yellow);
+                    `
+                    }}
+                  />
+                )
+              )
+            })
+        }}{' '}
+      </>
     </div>
   )
 }

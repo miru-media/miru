@@ -45,6 +45,13 @@ export class VueSelection implements pub.Selection {
     return this.#items.value
   }
 
+  get linkedNodeIds(): Set<string> {
+    return this.#selection.linkedNodeIds
+  }
+  get linkedGapIds(): Set<string> {
+    return this.#selection.linkedGapIds
+  }
+
   constructor(doc: VueDocument, original: pub.Selection) {
     this.#doc = doc
     this.#selection = original

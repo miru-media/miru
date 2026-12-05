@@ -38,6 +38,8 @@ export namespace EditView {
   export type AnyClip = VideoClip | AudioClip | ImageClip | TextClip
   export type AnyVideoClip = VideoClip | ImageClip | TextClip
   export type AnyTrackChild = AnyClip
+
+  export type AnyNodeLink = EditNodeLink<AnyTrack> | EditNodeLink<AnyClip>
 }
 
 export class EditView<T extends pub.AnyNode> extends NodeView<EditDocument, T> {
@@ -197,7 +199,9 @@ const nodeHandler: ProxyHandler<EditView<pub.AnyNode>> = {
     if (boundMethod) return boundMethod
 
     if (original.isTrackChild()) {
-      if (key === 'timeRational') return (target as EditView.AnyTrackChild)._timeRational.value
+      if (key === 'timeRational') {
+        return (target as EditView.AnyTrackChild)._timeRational.value
+      }
 
       if (key === 'gap') {
         const dragGap = target.docView.clipDrag.getAdjustedGap(receiver)

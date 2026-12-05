@@ -8,16 +8,6 @@ import * as events from '../src/events.ts'
 import { docWithTracks } from './test-content.ts'
 import { makeAudioClip, makeAudioTrack, makeLink, makeVideoClip, makeVideoTrack } from './utils.ts'
 
-let stack: DisposableStack
-let doc: Document
-
-let trackPair1Video: pub.VideoTrack
-let trackPair1Audio: pub.AudioTrack
-let track3: pub.VideoTrack
-let clipPair1Video: pub.VideoClip
-let clipPair1Audio: pub.AudioClip
-let clip3: pub.VideoClip
-
 const clipPair1VideoInit = makeAudioClip({ id: 'clip-pair-video' })
 const clipPair1AudioInit = makeAudioClip({ id: 'clip-pair-audio' })
 const clip3Init = makeVideoClip({ id: 'clip-3' })
@@ -34,6 +24,19 @@ const trackLinkInit = makeLink('link-tracks-1', [trackPair1VideoInit, trackPair1
 const clipLinkInit = makeLink('link-clips-1', [clipPair1VideoInit, clipPair1AudioInit])
 
 const clearMockListeners = () => [onLinkCreate, onLinkUpdate, onLinkDelete].forEach((fn) => fn.mockClear())
+
+let stack: DisposableStack
+let doc: Document
+
+let trackPair1Video: pub.VideoTrack
+let trackPair1Audio: pub.AudioTrack
+let track3: pub.VideoTrack
+let clipPair1Video: pub.VideoClip
+let clipPair1Audio: pub.AudioClip
+let clip3: pub.VideoClip
+
+let trackLink: pub.NodeLink<pub.AnyTrack>
+let clipLink: pub.NodeLink<pub.AnyClip>
 
 beforeEach(() => {
   stack = new DisposableStack()
@@ -53,6 +56,9 @@ beforeEach(() => {
   clipPair1Audio = doc.nodes.get(clipPair1AudioInit.id)
   clip3 = doc.nodes.get(clip3Init.id)
 
+  trackLink = doc.links.get(trackLinkInit.id) as any
+  clipLink = doc.links.get(clipLinkInit.id) as any
+
   clearMockListeners()
 })
 
@@ -62,19 +68,23 @@ afterEach(() => {
 })
 
 test('{clip,track}.link resolve to link item', () => {
-  expect(trackPair1Video.link).toEqual(trackLinkInit)
-  expect(trackPair1Audio.link).toEqual(trackLinkInit)
+  expect(trackPair1Video.link).toEqual(trackLink)
+  expect(trackPair1Audio.link).toEqual(trackLink)
   expect(track3.link).toBeUndefined()
 
-  expect(clipPair1Video.link).toEqual(clipLinkInit)
-  expect(clipPair1Audio.link).toEqual(clipLinkInit)
+  expect(clipPair1Video.link).toEqual(clipLink)
+  expect(clipPair1Audio.link).toEqual(clipLink)
   expect(clip3.link).toBeUndefined()
 })
 
 test('doc.links.get(), doc.{create,update,delete}Link()', () => {
   // Read
-  expect(doc.links.get(trackLinkInit.id)).toEqual(trackLinkInit)
-  expect(doc.links.get(clipLinkInit.id)).toEqual(clipLinkInit)
+  expect(doc.links.get(trackLinkInit.id)).toEqual(
+    expect.objectContaining({ id: 'link-tracks-1', nodes: [trackPair1Video, trackPair1Audio] }),
+  )
+  expect(doc.links.get(clipLinkInit.id)).toEqual(
+    expect.objectContaining({ id: 'link-clips-1', nodes: [clipPair1Video, clipPair1Audio] }),
+  )
 
   // Delete
   doc.deleteLink(trackLinkInit.id)
@@ -84,17 +94,18 @@ test('doc.links.get(), doc.{create,update,delete}Link()', () => {
 
   // Create
   const newLinkInit = makeLink('new-track-link', [trackPair1VideoInit, track3Init])
-  doc.createLink(newLinkInit)
+  const createdLink = doc.createLink(newLinkInit)
+  expect(createdLink).toEqual({ id: newLinkInit.id, nodes: [trackPair1Video, track3] })
   expect(onLinkCreate).toHaveBeenNthCalledWith(1, expect.any(events.LinkCreateEvent))
-  expect(trackPair1Video.link).toEqual(newLinkInit)
-  expect(doc.links.get(newLinkInit.id)).toEqual(newLinkInit)
+  expect(trackPair1Video.link).toEqual(createdLink)
+  expect(doc.links.get(newLinkInit.id)).toEqual(createdLink)
 
   // Update
   doc.updateLink(newLinkInit.id, [...newLinkInit.nodes, trackPair1AudioInit])
+  const updatedLink = doc.links.get(newLinkInit.id)
+  expect(updatedLink).toEqual({ ...createdLink, nodes: [...createdLink.nodes, trackPair1Audio] })
   expect(onLinkUpdate).toHaveBeenNthCalledWith(1, expect.any(events.LinkUpdateEvent))
-  expect(trackPair1Video.link).toEqual(
-    makeLink('new-track-link', [trackPair1VideoInit, track3Init, trackPair1AudioInit]),
-  )
+  expect(trackPair1Video.link).toBe(updatedLink)
 })
 
 test('deletes link when deleting any of its nodes', () => {
@@ -103,12 +114,12 @@ test('deletes link when deleting any of its nodes', () => {
   expect(onLinkDelete).not.toHaveBeenCalled()
 
   clipPair1Audio.delete()
-  expect(onLinkDelete).toHaveBeenCalledWith(expect.objectContaining({ link: clipLinkInit }))
+  expect(onLinkDelete).toHaveBeenCalledWith(expect.objectContaining({ link: clipLink }))
   expect(onLinkDelete).toHaveBeenCalledTimes(1)
   expect(doc.links.get(clipLinkInit.id)).toBeUndefined()
 
   trackPair1Video.delete()
-  expect(onLinkDelete).toHaveBeenCalledWith(expect.objectContaining({ link: trackLinkInit }))
+  expect(onLinkDelete).toHaveBeenCalledWith(expect.objectContaining({ link: trackLink }))
   expect(onLinkDelete).toHaveBeenCalledTimes(2)
   expect(doc.links.get(trackLinkInit.id)).toBeUndefined()
 })

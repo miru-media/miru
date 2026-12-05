@@ -186,11 +186,23 @@
   }
 }
 
+.clipDragIndicator {
+  composes: clipBoxBase;
+  pointer-events: none;
+
+  --clip-border-width: 0.125rem;
+}
+
 .assetDragClipIndicator {
   composes: clipBoxBase;
   pointer-events: none;
   background: var(--white-2);
   border: solid 0.125rem var(--clip-selected-color-accent);
+}
+
+.clipDragIndicator,
+.assetDragClipIndicator {
+  translate: var(--timeline-padding-left);
 }
 
 .clipKeyframe {

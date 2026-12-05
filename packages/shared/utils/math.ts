@@ -82,18 +82,22 @@ export class Rational {
   }
 
   add(other: RationalLike): Rational {
+    if (other.value === 0) return this
     if (this.rate === other.rate) return new Rational(this.value + other.value, this.rate)
     return Rational.simplified(this.value * other.rate + other.value * this.rate, this.rate * other.rate)
   }
 
   subtract(other: RationalLike): Rational {
+    if (other.value === 0) return this
     if (this.rate === other.rate) return new Rational(this.value - other.value, this.rate)
     return Rational.simplified(this.value * other.rate - other.value * this.rate, this.rate * other.rate)
   }
 
   scale(scalar: number): Rational {
     const { value, rate } = this
-    return new Rational(value * scalar, rate)
+    const newValue = value * scalar
+    if (newValue === 0) return Rational.ZERO
+    return new Rational(newValue, rate)
   }
 
   toRate(rate: number): Rational {
@@ -120,8 +124,16 @@ export class Rational {
     return Rational.compare(this, other) >= 0
   }
 
+  onlyPositive(): Rational {
+    return this.value > 0 ? this : Rational.ZERO
+  }
+
+  onlyNegative(): Rational {
+    return this.value < 0 ? this : Rational.ZERO
+  }
+
   clamp(min: RationalLike, max: RationalLike): Rational {
-    return this.isLessThan(min) ? Rational.from(min) : this.isGreaterThan(max) ? Rational.from(max) : this
+    return Rational.clamp(this, min, max)
   }
 
   valueOf(): number {
@@ -137,6 +149,7 @@ export class Rational {
   }
 
   static simplified(this: void, value: number, rate: number): Rational {
+    if (value === 0) return Rational.ZERO
     const gcd = greatestCommonDivisor(value, rate)
     return new Rational(value / gcd, rate / gcd)
   }

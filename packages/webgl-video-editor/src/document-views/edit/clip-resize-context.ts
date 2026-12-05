@@ -10,10 +10,14 @@ import type { EditView } from './edit-nodes.ts'
 
 const GAPPED = true as boolean
 
-export const enum ClipPos {
+const enum ClipPos {
   Prev = 0,
   Cur = 1,
   Next = 2,
+}
+const enum ClipEdge {
+  Start,
+  End,
 }
 
 type ClipResizeClips = [
@@ -24,6 +28,8 @@ type ClipResizeClips = [
 
 export class ClipResizeContext {
   readonly #isResizing = ref(false)
+  readonly START = ClipEdge.Start
+  readonly END = ClipEdge.End
 
   docDuration = ref(0)
   clips: ClipResizeClips = [undefined, undefined as never, undefined]
@@ -63,6 +69,11 @@ export class ClipResizeContext {
     ]) ?? [this.clips]
 
     this.#isResizing.value = true
+
+    this.linkedClips.forEach(([prev, cur, next]) => {
+      prev?._startEditing(['duration', 'sourceStart'])
+      ;[cur, next].forEach((c) => c?._startEditing(['duration', 'sourceStart', 'gap']))
+    })
   }
 
   getOuterLimit(): { start: number; end: number } {
@@ -112,37 +123,28 @@ export class ClipResizeContext {
     }
   }
 
-  move(start: number, end: number, edges: { left: boolean; right: boolean }) {
+  move(newDuration: number, edge: ClipEdge): void {
     if (!this.isActive()) return
 
-    const [prev, clip, next] = this.clips
+    const [, clip, next] = this.clips
 
     const { frameRate } = clip.doc
     const { duration } = clip
-    const newStart = Rational.fromDecimal(start, frameRate)
-    const newDuration = Rational.fromDecimal(end, frameRate)
-    const delta = newDuration.subtract(duration)
+    const delta = Rational.fromDecimal(newDuration, frameRate).subtract(duration)
     const minusDelta = new Rational(-delta.value, delta.rate)
 
-    if (edges.left) this.changeResizedValue(ClipPos.Cur, 'sourceStart', minusDelta)
+    if (edge === ClipEdge.Start) this.changeResizedValue(ClipPos.Cur, 'sourceStart', minusDelta)
 
     this.changeResizedValue(ClipPos.Cur, 'duration', delta)
 
     if (GAPPED) {
-      if (edges.left) this.changeResizedValue(ClipPos.Cur, 'gap', minusDelta)
+      if (edge === ClipEdge.Start) this.changeResizedValue(ClipPos.Cur, 'gap', minusDelta)
       else if (next) this.changeResizedValue(ClipPos.Next, 'gap', minusDelta)
-    } else {
-      if (edges.right) this.linkedClips.forEach(({ [ClipPos.Cur]: clip }) => ensureDurationIsPlayable(clip))
-      if (prev)
-        this.changeResizedValue(
-          ClipPos.Prev,
-          'duration',
-          newStart.subtract(Rational.fromDecimal(-prev.time.start, frameRate)).subtract(clip.duration),
-        )
-    }
+    } else if (edge === ClipEdge.End)
+      this.linkedClips.forEach(({ [ClipPos.Cur]: clip }) => ensureDurationIsPlayable(clip))
   }
 
-  end() {
+  end(): void {
     if (!this.isActive()) return
 
     this.#isResizing.value = false
@@ -152,7 +154,7 @@ export class ClipResizeContext {
     this.cancel()
   }
 
-  cancel() {
+  cancel(): void {
     const { clips, linkedClips } = this
     ;(clips as unknown[]).length = linkedClips.length = 0
   }

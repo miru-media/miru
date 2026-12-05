@@ -16,6 +16,7 @@ const enum ClipPos {
 }
 
 export const useClipDragResize = (editor: VideoEditor): void => {
+  const drag = editor._editor.doc.clipDrag
   const resize = editor._editor.doc.clipResize
 
   const getSelectedClip = (): EditView.AnyClip | undefined => {
@@ -33,19 +34,10 @@ export const useClipDragResize = (editor: VideoEditor): void => {
 
     editor.playback.pause()
     resize.start(clip)
-
-    resize.linkedClips.forEach(([prev, cur, next]) => {
-      prev?._startEditing(['duration', 'sourceStart'])
-      ;[cur, next].forEach((c) => c?._startEditing(['duration', 'sourceStart', 'gap']))
-    })
   }
 
   const onResizeMove = ({ rect, edges }: ResizeEvent): void => {
-    resize.move(
-      editor.pixelsToSeconds(rect.left),
-      editor.pixelsToSeconds(rect.width),
-      edges as { left: boolean; right: boolean },
-    )
+    resize.move(editor.pixelsToSeconds(rect.width), edges?.left === true ? resize.START : resize.END)
   }
 
   const onResizeEnd = (): void => {
@@ -118,18 +110,15 @@ export const useClipDragResize = (editor: VideoEditor): void => {
             const clip = getSelectedClip()
 
             if (clip) {
-              editor.drag.start(clip) || event.interaction.end()
+              drag.start(clip) || event.interaction.end()
             } else event.interaction.end()
           },
           move({ rect, pageY, y0 }: DragEvent): void {
-            editor.drag.newStart = Rational.fromDecimal(
-              editor.pixelsToSeconds(rect.left),
-              editor.doc.frameRate,
-            )
-            editor.drag._offsetY.value = pageY - y0
+            drag.newStart = Rational.fromDecimal(editor.pixelsToSeconds(rect.left), editor.doc.frameRate)
+            drag._offsetY.value = pageY - y0
           },
           end(): void {
-            editor.drag.end(editor)
+            editor._transact(() => drag.end(editor))
           },
         },
       },
@@ -137,8 +126,8 @@ export const useClipDragResize = (editor: VideoEditor): void => {
 
     onCleanup(() => {
       interactable.unset()
-      editor.drag.end(editor)
-      onResizeEnd()
+      drag.cancel()
+      resize.cancel()
     })
   })
 }

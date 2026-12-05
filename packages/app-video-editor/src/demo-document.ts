@@ -285,6 +285,7 @@ demoDoc.timeline.children.push(
         },
       },
     ],
+    metadata: { primary: true },
   },
   mainVideoTrack,
   mainAudioTrack,
