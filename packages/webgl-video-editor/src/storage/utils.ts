@@ -40,7 +40,7 @@ export const deleteFile = async (key: string): Promise<void> => await (await get
 export const byteCounter = (callback: (total: number) => unknown) => {
   let total = 0
 
-  return new TransformStream({
+  return new TransformStream<Uint8Array, Uint8Array>({
     transform(chunk, controller) {
       controller.enqueue(chunk)
       total += chunk.byteLength

@@ -1,6 +1,8 @@
 import * as Comlink from 'comlink'
 import * as kv from 'idb-keyval'
 
+import { isBlobDataSource } from 'shared/utils/general.ts'
+
 import {
   KeyParts,
   SUPPORTS_STORAGE,
@@ -9,7 +11,7 @@ import {
   WRITTEN_SIZE_UPDATE_INTERVAL_MS,
 } from './constants.ts'
 import type { FileStorageWorker, StorageWorkerFileInfo } from './storage-worker.ts'
-import { getFileHandle } from './utils.ts'
+import { getFileHandle, kvStore } from './utils.ts'
 
 let hasRequestedPersistence = false
 
@@ -38,19 +40,24 @@ export interface StorageFileWriteOptions extends StorageWorkerFileInfo {
   signal?: AbortSignal | null
 }
 
-const setProgressInterval = (key: string, options: StorageFileWriteOptions): (() => void) | undefined => {
+const startProgressLoop = (key: string, options: StorageFileWriteOptions): (() => void) | undefined => {
   const { size, onProgress, signal } = options
   if (size == null || size === 0 || !onProgress) return
 
   let prev: number | null = null
   let cleared = false
+  let handle: any
 
-  const handle = setInterval(() => {
-    void kv.get<number | null>([key, KeyParts.CurrentSize]).then((current) => {
+  const loop = () => {
+    void kv.get<number | null>([key, KeyParts.CurrentSize], kvStore).then((current) => {
       if (cleared || signal?.aborted === true || current == null || current === prev) return
       onProgress((prev = current) / size)
+      setNextLoop()
     })
-  }, WRITTEN_SIZE_UPDATE_INTERVAL_MS)
+  }
+  const setNextLoop = () => (handle = setInterval(loop, WRITTEN_SIZE_UPDATE_INTERVAL_MS))
+
+  setNextLoop()
 
   return () => {
     if (cleared) return
@@ -95,31 +102,30 @@ export class FileSystemStorage {
     }
   }
 
-  async fromStream(
+  async create(
     key: string,
-    stream: ReadableStream<Uint8Array>,
-    options: StorageFileWriteOptions,
+    source: Blob | ReadableStream<Uint8Array>,
+    options: StorageFileWriteOptions = {},
   ): Promise<void> {
     if (!hasRequestedPersistence) await requestPersistence()
-
-    const { signal } = options
-    const stopProgressInterval = setProgressInterval(key, options)
+    const isBlob = isBlobDataSource(source)
+    const { size = isBlob ? source.size : undefined, signal, onProgress } = options
+    const stream = isBlob ? source.stream() : source
+    const stopProgressInterval = startProgressLoop(key, { size, onProgress })
 
     try {
       if (SUPPORTS_TRANSFERABLE_STREAM) {
-        const { promise, abort } = await this.worker.fromStream(key, Comlink.transfer(stream, [stream]), {
-          size: options.size,
-        })
+        const { promise, abort } = await this.worker.create(key, Comlink.transfer(stream, [stream]), { size })
 
         signal?.addEventListener('abort', abort)
         await promise
         signal?.removeEventListener('abort', abort)
       } else {
-        const writable = new WritableStream(await this.getSink(key, options), WRITE_QUEUING_STRATEGY)
+        const writable = new WritableStream(await this.getSink(key, { size }), WRITE_QUEUING_STRATEGY)
         await stream.pipeTo(writable, signal ? { signal } : undefined)
       }
 
-      if (!signal?.aborted) options.onProgress?.(1)
+      if (!signal?.aborted) onProgress?.(1)
     } finally {
       stopProgressInterval?.()
     }
@@ -132,22 +138,6 @@ export class FileSystemStorage {
 
   async hasCompleteFile(key: string): Promise<boolean> {
     return await this.worker.hasComplete(key)
-  }
-
-  async create(
-    key: string,
-    source: Blob | ReadableStream<Uint8Array>,
-    options?: { signal?: AbortSignal | null; size?: number },
-  ): Promise<void> {
-    let stream
-    let size = options?.size
-
-    if ('size' in source && 'type' in source) {
-      stream = source.stream()
-      size ??= source.size
-    } else stream = source
-
-    await this.fromStream(key, stream, { size, signal: options?.signal })
   }
 
   async delete(key: string): Promise<void> {

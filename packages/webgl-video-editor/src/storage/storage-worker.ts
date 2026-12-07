@@ -1,8 +1,10 @@
 import * as Comlink from 'comlink'
 import * as kv from 'idb-keyval'
 
-import { KeyParts, SUPPORTS_WRITABLE_FILE_STREAM, WRITE_QUEUING_STRATEGY } from './constants.ts'
-import { byteCounter, deleteFile, getDir, getFileHandle, isFileComplete, kvStore } from './utils.ts'
+import { isBlobDataSource } from 'shared/utils/general.ts'
+
+import { KeyParts, WRITE_QUEUING_STRATEGY, WRITTEN_SIZE_UPDATE_INTERVAL_MS } from './constants.ts'
+import { deleteFile, getDir, getFileHandle, isFileComplete, kvStore } from './utils.ts'
 
 export interface StorageWorkerFileInfo {
   size?: number
@@ -32,14 +34,6 @@ class StorageWritableSink {
   readonly #handlePromise: Promise<FileSystemSyncAccessHandle>
   #handle?: FileSystemSyncAccessHandle
   size: number | null
-  #written = 0
-  get written(): number {
-    return this.#written
-  }
-  get progress(): number | null {
-    const { size } = this
-    return size == null || size === 0 ? null : this.#written / size
-  }
 
   constructor(key: string, options: StorageWorkerFileInfo) {
     this.#key = key
@@ -54,42 +48,51 @@ class StorageWritableSink {
     })
   }
 
+  getSize(): number | undefined {
+    return this.#handle?.getSize()
+  }
+
   async write(chunk: Uint8Array): Promise<void> {
     const handle = this.#handle ?? (await this.#handlePromise)
-    const { byteLength } = chunk
 
     // eslint-disable-next-line @typescript-eslint/await-thenable -- returns a promise in some older browser versions
     await handle.write(chunk.buffer)
-
-    this.#written += byteLength
-  }
-
-  #dispose(): void {
-    if (this.#handle) this.#handle.close()
-    else void this.#handlePromise.then((handle) => handle.close())
   }
 
   async close(): Promise<void> {
-    this.#handle?.flush()
+    const handle = this.#handle
+    handle?.flush()
+
     const key = this.#key
-    const size = this.size ?? this.#written
+    const expectedSize = this.size
+    const currentSize = handle?.getSize() ?? 0
 
     await kv.setMany(
       [
-        [[key, KeyParts.Complete], size === this.#written],
-        [[key, KeyParts.Size], size],
-        [[key, KeyParts.CurrentSize], size],
+        [[key, KeyParts.Complete], expectedSize === null || expectedSize === currentSize],
+        [[key, KeyParts.Size], expectedSize],
+        [[key, KeyParts.CurrentSize], currentSize],
       ],
       kvStore,
     )
 
-    this.#dispose()
+    await this.#dispose()
   }
 
   async abort(): Promise<void> {
-    this.#dispose()
+    await this.#dispose()
     await fileStorageWorker.delete(this.#key)
   }
+
+  async #dispose(): Promise<void> {
+    if (this.#handle) this.#handle.close()
+    else await this.#handlePromise.then((handle) => handle.close())
+  }
+}
+
+interface PromiseAndAbort {
+  promise: Promise<void>
+  abort: () => void
 }
 
 class FileStorageWorker {
@@ -97,43 +100,24 @@ class FileStorageWorker {
     return Comlink.proxy(new StorageWritableSink(key, options))
   }
 
-  async fromStream(
+  async create(
     key: string,
-    stream: ReadableStream<Uint8Array>,
+    source: Blob | ReadableStream<Uint8Array>,
     options: StorageWorkerFileInfo,
-  ): Promise<{ promise: Promise<void>; abort: () => void }> {
-    let writable: WritableStream<Uint8Array> | undefined
-
+  ): Promise<PromiseAndAbort> {
     const abort = new AbortController()
 
-    if (SUPPORTS_WRITABLE_FILE_STREAM) {
-      const fileHandle = await getFileHandleForOverwriting(key, options)
-      const fileWritable = await fileHandle.createWritable()
-      await fileWritable.truncate(0)
-      writable = fileWritable
-    } else writable = new WritableStream(new StorageWritableSink(key, options), WRITE_QUEUING_STRATEGY)
+    const sink = new StorageWritableSink(key, options)
+    const updateSizeHandle = setInterval(
+      () => void kv.set([key, KeyParts.CurrentSize], sink.getSize() ?? 0, kvStore),
+      WRITTEN_SIZE_UPDATE_INTERVAL_MS,
+    )
 
-    let currentSize = 0
-    const intervalHandle = setInterval(() => void kv.set([key, KeyParts.CurrentSize], currentSize, kvStore))
+    const promise = (isBlobDataSource(source) ? source.stream() : source)
+      .pipeTo(new WritableStream(sink, WRITE_QUEUING_STRATEGY), { signal: abort.signal })
+      .finally(() => clearInterval(updateSizeHandle))
 
-    const promise = stream
-      .pipeThrough(byteCounter((total) => (currentSize = total)))
-      .pipeTo(writable, { signal: abort.signal })
-      .then(() =>
-        kv.setMany(
-          [
-            [[key, KeyParts.Complete], true],
-            [[key, KeyParts.Size], currentSize],
-            [[key, KeyParts.CurrentSize], currentSize],
-          ],
-          kvStore,
-        ),
-      )
-      .finally(() => {
-        clearInterval(intervalHandle)
-      })
-
-    return Comlink.proxy({ promise, abort: abort.abort.bind(abort) })
+    return await Promise.resolve(Comlink.proxy({ promise, abort: abort.abort.bind(abort) }))
   }
 
   async hasComplete(key: string): Promise<boolean> {
