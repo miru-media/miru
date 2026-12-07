@@ -27,6 +27,14 @@ interface Point {
   y: number
 }
 
+type Interval = [number, number] | readonly [number, number]
+
+export const intervalContains = ({ 0: start, 1: end }: Interval, value: number): boolean =>
+  start <= value && value < end
+
+export const intervalsIntersect = (a: Interval, b: Interval): boolean =>
+  intervalContains(a, b[0]) || intervalContains(b, a[0])
+
 const DEG_TO_RAD = Math.PI / 180
 
 export const rotate = (point: Point, degrees: number): Point => {

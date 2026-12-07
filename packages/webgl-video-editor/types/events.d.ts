@@ -82,7 +82,7 @@ export class NodeListChangeEvent extends Event {
 export class NodeMoveEvent extends Event {
   readonly type: 'node:move'
   readonly node: pub.AnyNode
-  readonly from?: ChildNodePosition
+  readonly from: ChildNodePosition | undefined
 
   constructor(node: pub.AnyNode, from: ChildNodePosition | undefined)
   clone(node?: pub.AnyNode, from?: ChildNodePosition): this
@@ -91,9 +91,10 @@ export class NodeMoveEvent extends Event {
 export class NodeDeleteEvent extends Event {
   readonly type: 'node:delete'
   readonly node: pub.AnyNode
+  readonly from: ChildNodePosition | undefined
 
-  constructor(node: pub.AnyNode)
-  clone(node?: pub.AnyNode): this
+  constructor(node: pub.AnyNode, from: pub.ChildNodePosition | undefined)
+  clone(node?: pub.AnyNode, from?: pub.ChildNodePosition): this
 }
 
 export class AssetCreateEvent extends Event {

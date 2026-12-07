@@ -1,22 +1,24 @@
+import '@interactjs/pointer-events'
 import '@interactjs/actions/gesture'
+
 import type { GestureEvent } from '@interactjs/actions/gesture/plugin'
 import interact from '@interactjs/interact'
-import { computed, effect, type MaybeChild, type MaybeRefOrGetter, ref, toValue } from 'fine-jsx'
+import { effect, type MaybeChild, type MaybeRefOrGetter, ref, toValue } from 'fine-jsx'
 
 import { ACCEPT_AUDIO_FILE_TYPES, ACCEPT_VISUAL_FILE_TYPE } from '#constants'
 import styles from '#index.module.css'
 import type { InputEvent } from 'shared/types'
-import { useElementSize, useI18n } from 'shared/utils'
+import { useI18n } from 'shared/utils'
 import { useScrubber } from 'shared/video/use-scrubber.ts'
 
 import { useEditor } from '../utils.ts'
 
 import { AssetDragClipIndicator } from './asset-drag-clip-indicator.jsx'
+import { BoxSelection } from './box-selection.jsx'
 import { Playhead } from './playhead.jsx'
 import { Ruler } from './ruler.jsx'
 import { Track } from './track.jsx'
 
-const TIMELINE_OFFSET_DESKTOP_PX = 24
 const WHEEL_ZOOM_DELTA_MODE_SCALE: Record<number, number> = {
   0: 20,
   1: 80,
@@ -32,15 +34,13 @@ export const Timeline = ({
 }): JSX.Element => {
   const editor = useEditor()
   const { t } = useI18n()
-  const scrollContainer = ref<HTMLElement>()
+  const scrollContainer = editor._timelineScroller
   const scrollOffset = ref(0)
-  const scrollContainerSize = useElementSize(scrollContainer)
-  const timelineOffset = computed(() =>
-    editor.isMobileWorkspace ? scrollContainerSize.value.width / 2 : TIMELINE_OFFSET_DESKTOP_PX,
-  )
   const { doc } = editor
 
   const timelineSize = editor._timelineSize
+  const timelineOffset = editor._timelineOffset
+  const header = ref<HTMLElement>()
 
   const scrubberContext = {
     pixelsPerSecond: () => 1 / editor.timelineZoom.secondsPerPixel,
@@ -50,13 +50,15 @@ export const Timeline = ({
     seekTo: editor.seekTo.bind(editor),
   }
 
+  const filterSeekEvents = (event: MouseEvent) =>
+    event.target === event.currentTarget ||
+    !(event.target as HTMLElement).closest('[data-interactive-clip-id')
+
   useScrubber(
     scrubberContext,
-    () => (editor.isMobileWorkspace ? undefined : scrollContainer.value),
+    () => (editor.isMobileWorkspace ? undefined : header.value),
     undefined,
-    (event) =>
-      event.target === event.currentTarget ||
-      !(event.target as HTMLElement).closest('[data-interactive-clip-id'),
+    filterSeekEvents,
   )
 
   const scrollIsClose = (): boolean =>
@@ -160,6 +162,11 @@ export const Timeline = ({
           move: (event: GestureEvent) => changeSpp(editor.timelineZoom.secondsPerPixel / (1 + event.ds)),
         },
       },
+    }).on('tap', (event: PointerEvent) => {
+      if (editor.isMobileWorkspace) return
+
+      const x = event.clientX - gestureElement.getBoundingClientRect().left - scrubberContext.offsetX()
+      editor.seekTo(editor.pixelsToSeconds(x))
     })
 
     onCleanup(interactable.unset.bind(interactable))
@@ -183,7 +190,7 @@ export const Timeline = ({
         onPointerdown={onPointerdownScroller}
         onWheel={onWheel}
       >
-        <div class={styles.timelineHeader}>
+        <div class={styles.timelineHeader} ref={header}>
           <Ruler {...{ scrollOffset, timelineOffset }} />
           {() => !editor.isMobileWorkspace && <Playhead />}
         </div>
@@ -263,6 +270,9 @@ export const Timeline = ({
             )
           }
         </div>
+
+        <BoxSelection />
+
         {() =>
           editor.assetDrag.asset &&
           !editor.assetDrag.timelineHasDrag && <div class={styles.timelineDropzoneIndicator} />

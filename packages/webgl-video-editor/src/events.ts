@@ -104,7 +104,7 @@ export class NodeListChangeEvent extends Event implements pub.NodeListChangeEven
 export class NodeMoveEvent extends Event implements pub.NodeMoveEvent {
   declare readonly type: 'node:move'
   readonly node: pub.AnyNode
-  readonly from?: pub.ChildNodePosition
+  readonly from: pub.ChildNodePosition | undefined
 
   constructor(node: pub.AnyNode, from: pub.ChildNodePosition | undefined) {
     super('node:move')
@@ -119,13 +119,15 @@ export class NodeMoveEvent extends Event implements pub.NodeMoveEvent {
 export class NodeDeleteEvent extends Event implements pub.NodeDeleteEvent {
   declare readonly type: 'node:delete'
   readonly node: pub.AnyNode
+  readonly from: pub.ChildNodePosition | undefined
 
-  constructor(node: pub.AnyNode) {
+  constructor(node: pub.AnyNode, from: pub.ChildNodePosition | undefined) {
     super('node:delete')
     this.node = node
+    this.from = from
   }
-  clone(node = this.node): this {
-    return new (getConstructor(this))(node)
+  clone(node = this.node, from = this.from): this {
+    return new (getConstructor(this))(node, from)
   }
 }
 

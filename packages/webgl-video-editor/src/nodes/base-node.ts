@@ -347,8 +347,11 @@ export abstract class BaseNode<
   delete(): void {
     if (this.isDisposed) return
 
-    this.parent?._unlinkChild(this as any)
-    this.doc.emit(new NodeDeleteEvent(this as unknown as pub.AnyNode))
+    const { parent } = this
+    const from = parent && { parentId: parent.id, index: this.index }
+
+    parent?._unlinkChild(this as any)
+    this.doc.emit(new NodeDeleteEvent(this as unknown as pub.AnyNode, from))
     this.dispose()
   }
 

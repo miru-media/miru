@@ -239,3 +239,15 @@
   border-radius: 0.5rem;
   opacity: 0.75;
 }
+
+.boxSelection {
+  position: absolute;
+  top: calc(var(--ruler-height) + var(--ruler-spacing-top) + var(--ruler-spacing-bottom));
+  left: var(--timeline-padding-left);
+  z-index: 1;
+  overflow: visible;
+  pointer-events: none;
+  fill: var(--white-2);
+  stroke: var(--blue);
+  stroke-width: 2;
+}

@@ -4,6 +4,7 @@ import type { NodeFieldFlags } from 'webgl-video-editor'
 export * from './public-constants.ts'
 
 export const MOBILE_MAX_WIDTH = 640
+export const TIMELINE_OFFSET_DESKTOP_PX = 24
 
 export const SourceNodeState = {
   waiting: 0,

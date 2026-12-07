@@ -3,7 +3,6 @@ import * as Vue from 'vue'
 
 import type * as pub from '#core'
 import type { Schema } from '#core'
-import type { Valueof } from '#internal'
 
 import { DocumentView, type ViewType } from '../document-view.ts'
 import { defineWrapperProps } from '../utils.ts'
@@ -213,11 +212,11 @@ export class EditDocument extends DocumentView<ViewTypeMap> implements pub.Docum
     this.#eventTarget.dispatchEvent(newEvent)
   }
 
-  on(
-    type: keyof pub.VideoEditorEvents,
-    listener: (event: Valueof<pub.VideoEditorEvents>) => void,
+  on<T extends Extract<keyof pub.VideoEditorEvents, string>>(
+    type: T,
+    listener: (event: pub.VideoEditorEvents[T]) => void,
     options_?: AddEventListenerOptions,
-  ) {
+  ): () => void {
     const options: AddEventListenerOptions = { signal: this._abort.signal, ...options_ }
 
     if (type.startsWith('node:') || type.startsWith('canvas:')) {

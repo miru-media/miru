@@ -2,6 +2,7 @@ import { computed, ref, type Ref } from 'fine-jsx'
 import { uid } from 'uid'
 import { Renderer as EffectRenderer } from 'webgl-effects'
 
+import { type AssetBin, DEFAULT_STILL_CLIP_DURATION_S, TIMELINE_OFFSET_DESKTOP_PX } from '#constants'
 import type * as pub from '#core'
 import type * as Schema from '#schema'
 import type { Size } from 'shared/types'
@@ -13,7 +14,6 @@ import { Rational } from 'shared/utils/math'
 import { AssetDragContext } from './components/asset-drag-context.ts'
 import { useClipDragResize } from './components/interactions/clip-drag-resize.ts'
 import { useTrackDropzone } from './components/interactions/track-dropzone.ts'
-import { type AssetBin, DEFAULT_STILL_CLIP_DURATION_S } from './constants.ts'
 import { EditDocument } from './document-views/edit/edit-document.ts'
 import { PlaybackDocument } from './document-views/playback/playback-document.ts'
 import { RenderDocument } from './document-views/render/index.ts'
@@ -36,6 +36,11 @@ export class VideoEditor implements pub.VideoEditor {
   readonly sync?: pub.VideoEditorDocumentSync
 
   readonly selection: Selection
+  readonly _timelineScroller = ref<HTMLElement>()
+  readonly _scrollContainerSize = useElementSize(this._timelineScroller)
+  readonly _timelineOffset = computed(() =>
+    this.isMobileWorkspace ? this._scrollContainerSize.value.width / 2 : TIMELINE_OFFSET_DESKTOP_PX,
+  )
   readonly _timelineContainer = ref<HTMLElement>()
   readonly _timelineSize = useElementSize(this._timelineContainer)
   readonly _viewportContainer = ref<HTMLElement>()
@@ -167,7 +172,7 @@ export class VideoEditor implements pub.VideoEditor {
     this.doc.on('canvas:pointerdown', ({ node }) => {
       const { selection } = this
       if (!this.hasModifierKey) selection.clear()
-      selection.addNode(node.id)
+      if (node) selection.addNode(node.id)
     })
 
     this._viewportSize = useElementSize(this.canvas)
