@@ -1,7 +1,7 @@
 import { createEffectScope, effect, onScopeDispose, ref, watch } from 'fine-jsx'
 
 import type * as pub from '#core'
-import type { NonReadonly } from '#internal'
+import type { KeyofUnion, NonReadonly } from '#internal'
 import { IS_FIREFOX } from 'shared/user-agent.ts'
 import { useEventListener } from 'shared/utils/composables.ts'
 import { clamp, createHiddenMediaElement } from 'shared/utils/index.ts'
@@ -149,8 +149,11 @@ export class PlaybackMediaClip<T extends pub.AnyMediaClip> extends PlaybackClip<
     })
   }
 
-  _update(key: keyof pub.AnyClip): void {
-    if (key === 'enabled') {
+  _update(
+    path: pub.NodeChangeEvent.Path<T, Extract<KeyofUnion<T>, string>>,
+    action: pub.NodeChangeEvent.Action,
+  ): void {
+    if (path.length === 0 && action.type === 'update' && action.key === 'enabled') {
       const { enabled } = this.original
 
       if (!enabled) this.mediaElement.pause()

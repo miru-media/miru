@@ -70,9 +70,9 @@ export class ClipResizeContext {
 
     this.#isResizing.value = true
 
-    this.linkedClips.forEach(([prev, cur, next]) => {
-      prev?._startEditing(['duration', 'sourceStart'])
-      ;[cur, next].forEach((c) => c?._startEditing(['duration', 'sourceStart', 'gap']))
+    this.linkedClips.forEach(([_prev, cur, next]) => {
+      cur._startEditing(['duration', 'sourceStart', 'gap'])
+      next?._startEditing(['gap'])
     })
   }
 

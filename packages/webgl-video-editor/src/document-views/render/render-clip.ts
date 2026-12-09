@@ -3,6 +3,7 @@ import * as Pixi from 'pixi.js'
 
 import { NODE_FIELD_FLAGS } from '#constants'
 import type * as pub from '#core'
+import type { KeyofUnion } from '#internal'
 import type { Size } from 'shared/types'
 import { useChangeCounter } from 'shared/utils'
 
@@ -115,9 +116,13 @@ export abstract class RenderClip<T extends pub.AnyVideoClip> extends RenderNodeV
     }
   }
 
-  _update<Key extends keyof T>(key: Key, _oldValue: T[Key]): void {
-    super._update(key, _oldValue)
-    if (key === 'opacity') this.pixiNode.alpha = this.original.opacity
+  _update(
+    path: pub.NodeChangeEvent.Path<T, Extract<KeyofUnion<T>, string>>,
+    action: pub.NodeChangeEvent.Action,
+  ): void {
+    super._update(path, action)
+    if (path.length === 0 && action.type === 'update' && action.key === 'opacity')
+      this.pixiNode.alpha = this.original.opacity
   }
 
   dispose() {

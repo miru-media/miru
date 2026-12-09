@@ -3,7 +3,6 @@ import { PositionSource } from 'position-strings'
 import * as Y from 'yjs'
 import { YTree } from 'yjs-orderedtree'
 
-import { Keyframe } from '#animation'
 import { DEFAULT_FRAMERATE, DEFAULT_RESOLUTION, TIMELINE_ID } from '#constants'
 import type * as pub from '#core'
 import type * as Schema from '#schema'
@@ -222,22 +221,16 @@ export const createInitialUpdate = (root: Y.Doc | Y.Map<unknown>): string => {
   return Buffer.from(Y.encodeStateAsUpdateV2(doc)).toString('base64')
 }
 
-const jsonValuesAreEqual = (a: unknown, b: unknown): boolean => {
-  if (typeof a === 'object') return JSON.stringify(a) === JSON.stringify(b)
-  return a === b
-}
-
 export const updateYmap = (ymap: Y.Map<unknown>, updates: Record<string, unknown>): void => {
   for (const key in updates) {
     if (Object.hasOwn(updates, key)) {
       const newValue = updates[key]
-      if (!jsonValuesAreEqual(newValue, ymap.get(key)))
-        ymap.set(
-          key,
-          typeof newValue === 'object' && newValue != null && 'toJSON' in newValue
-            ? (newValue.toJSON as () => any)()
-            : newValue,
-        )
+      ymap.set(
+        key,
+        typeof newValue === 'object' && newValue != null && 'toJSON' in newValue
+          ? (newValue.toJSON as () => any)()
+          : newValue,
+      )
     }
   }
 }
@@ -249,7 +242,7 @@ export const findIndexByIdProp = (yarray: Y.Array<any>, id: string): number => {
 }
 
 export const onYnodePropListChange = (
-  list: pub.NodePropList<any> | pub.Animation,
+  list: Pick<pub.NodePropList<any>, 'insert' | 'delete'>,
   event: Y.YEvent<any>,
 ): void => {
   let pos = 0
@@ -257,7 +250,7 @@ export const onYnodePropListChange = (
   event.changes.delta.forEach(({ retain, insert, delete: del }) => {
     if (typeof retain === 'number') pos += retain
     else if (Array.isArray(insert)) {
-      insert.forEach((item) => list.insert(pos, new Keyframe((item as Y.Map<any>).toJSON() as any)))
+      insert.forEach((item) => list.insert(pos, (item as Y.Map<any>).toJSON()))
     } else if (typeof del === 'number') {
       for (let i = 0; i < del; i++) list.delete(pos)
     }

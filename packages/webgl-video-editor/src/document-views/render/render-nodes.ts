@@ -1,8 +1,9 @@
-import { computed, createEffectScope, onScopeDispose, ref } from 'fine-jsx'
+import { computed, createEffectScope, ref } from 'fine-jsx'
 import * as Pixi from 'pixi.js'
 
 import { NODE_FIELD_FLAGS } from '#constants'
 import type * as pub from '#core'
+import type { KeyofUnion } from '#internal'
 
 import { NodeView } from '../node-view.ts'
 
@@ -46,12 +47,6 @@ export abstract class RenderNodeView<T extends pub.AnyVideoNode> extends NodeVie
 
     const nestedFilters = (this.pixiFilters.value = original.effects.map((e) => this.#createFilter(e)))
     ;(this as { pixiNode: Pixi.Container }).pixiNode.filters = nestedFilters.flat()
-
-    const abort = new AbortController()
-    const listenerOptions = { signal: abort.signal }
-    this.docView.doc.on('node:list-change', this.#onNestedNodeUpdate.bind(this), listenerOptions)
-
-    this._scope.run(() => onScopeDispose(() => abort.abort()))
   }
 
   abstract _init(): void
@@ -80,49 +75,6 @@ export abstract class RenderNodeView<T extends pub.AnyVideoNode> extends NodeVie
     )
   }
 
-  #onNestedNodeUpdate(event: pub.NodeListChangeEvent): void {
-    if (event.node.id !== this.original.id) return
-    if (event.path[0] !== 'effects') return
-
-    const { action } = event
-    const { type, index } = action
-    const { original } = this
-    const { effects } = original
-
-    const pixiFilters = this.pixiFilters.value
-
-    switch (type) {
-      case 'insert': {
-        const changed = effects[index]
-        const opFilters = this.#createFilter(changed)
-
-        this.pixiNode.filters = (this.pixiFilters.value = [
-          ...pixiFilters.slice(0, index),
-          opFilters,
-          ...pixiFilters.slice(index),
-        ]).flat()
-
-        break
-      }
-      case 'update': {
-        const changed = effects[index]
-        const { key } = action
-        if (key === 'intensity') pixiFilters[index].forEach((f) => void (f[key] = changed[key]))
-        break
-      }
-      case 'delete': {
-        pixiFilters[index].forEach((f) => f.destroy())
-        this.pixiNode.filters = (this.pixiFilters.value = [
-          ...pixiFilters.slice(0, index),
-          ...pixiFilters.slice(index + 1),
-        ]).flat()
-        break
-      }
-    }
-
-    this.onRendererUpdate()
-  }
-
   onRendererUpdate(): void {
     // noop
   }
@@ -131,15 +83,73 @@ export abstract class RenderNodeView<T extends pub.AnyVideoNode> extends NodeVie
     return false
   }
 
-  _update<Key extends keyof T>(key: Key, _oldValue: T[Key]): void {
-    if (key === 'enabled') {
+  _update(
+    path: pub.NodeChangeEvent.Path<T, Extract<KeyofUnion<T>, string>>,
+    action: pub.NodeChangeEvent.Action,
+  ): void {
+    if (path.length === 0 && action.type === 'update' && action.key === 'enabled') {
       const { original } = this
       this.pixiNode.visible =
         original.enabled && this.isReady && (!original.isClip() || original.isInPresentationTime)
     }
+
+    if (path[0] === 'effects') {
+      const { original } = this
+      const { effects } = original
+
+      const pixiFilters = this.pixiFilters.value
+
+      switch (action.type) {
+        case 'insert': {
+          if (path.length !== 1) break
+
+          const { index } = action
+          const changed = effects[index]
+          const opFilters = this.#createFilter(changed)
+
+          this.pixiNode.filters = (this.pixiFilters.value = [
+            ...pixiFilters.slice(0, index),
+            opFilters,
+            ...pixiFilters.slice(index),
+          ]).flat()
+
+          break
+        }
+        case 'update': {
+          if (path.length !== 2) break
+          const index = path[1]
+          if (typeof index !== 'number') break
+
+          const changed = effects[index]
+          const { key } = action
+          if (key === 'intensity') pixiFilters[index].forEach((f) => void (f[key] = changed[key]))
+          break
+        }
+        case 'delete': {
+          if (path.length !== 1) break
+
+          const { index } = action
+          pixiFilters[index].forEach((f) => f.destroy())
+          this.pixiNode.filters = (this.pixiFilters.value = [
+            ...pixiFilters.slice(0, index),
+            ...pixiFilters.slice(index + 1),
+          ]).flat()
+          break
+        }
+      }
+
+      this.onRendererUpdate()
+    }
   }
 
-  _updateSpatialVisualField<Key extends keyof T>(this: AnyRenderClip, key: Key): boolean {
+  _updateSpatialVisualField(
+    this: AnyRenderClip,
+    path: pub.NodeChangeEvent.Path<T, Extract<KeyofUnion<T>, string>>,
+    action: pub.NodeChangeEvent.Action,
+  ): boolean {
+    if (path.length !== 0 || action.type !== 'update') return false
+
+    const { key } = action
     const field = this.original._fieldsByKey()[key]
 
     if (!field) return false

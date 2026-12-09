@@ -38,7 +38,7 @@ export abstract class DocumentView<TMap extends Partial<Record<pub.AnyNode['type
 
     doc.on('node:create', this.#onCreate.bind(this), listenerOptions)
     doc.on('node:move', this.#onMove.bind(this), listenerOptions)
-    doc.on('node:update', this.#onUpdate.bind(this), listenerOptions)
+    doc.on('node:change', this.#onUpdate.bind(this), listenerOptions)
     doc.on('node:delete', this.#onDelete.bind(this), listenerOptions)
 
     const createViewsFrom = (
@@ -80,10 +80,10 @@ export abstract class DocumentView<TMap extends Partial<Record<pub.AnyNode['type
 
     this._getNode(node)?._move(parent && this._getNode(parent), node.index)
   }
-  #onUpdate({ node, key, from }: pub.NodeUpdateEvent): void {
+  #onUpdate({ node, path, action }: pub.NodeChangeEvent): void {
     const view = this._getNode(node)
     if (!view) return
-    view._update(key, from)
+    view._update(path, action)
   }
   #onDelete({ node }: pub.NodeDeleteEvent): void {
     const view = this._getNode(node)

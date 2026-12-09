@@ -3,7 +3,7 @@ import { computed, ref } from 'fine-jsx'
 import { NODE_FIELD_FLAGS } from '#constants'
 import type * as pub from '#core'
 import type { ClipTime, ClipTimeRational } from '#core'
-import { NodeUpdateEvent } from '#events'
+import { NodeChangeEvent } from '#events'
 import type { KeyofUnion } from '#internal'
 import type { BaseClip } from '#nodes'
 
@@ -110,8 +110,15 @@ export class EditView<T extends pub.AnyNode> extends NodeView<EditDocument, T> {
         else {
           const originalValue = (original as any)[key]
 
-          if (JSON.stringify(originalValue) !== JSON.stringify(editValue))
-            docView.emit(new NodeUpdateEvent(docView._getNode(original), key as any, editValue))
+          if (JSON.stringify(originalValue) !== JSON.stringify(editValue)) {
+            docView.emit(
+              new NodeChangeEvent(docView._getNode(original), [], {
+                type: 'update',
+                key,
+                from: editValue,
+              }),
+            )
+          }
         }
       }
 
@@ -219,13 +226,22 @@ const nodeHandler: ProxyHandler<EditView<pub.AnyNode>> = {
     return Reflect.get(original, key, original)
   },
   set(target, key, value, receiver) {
-    const editedProps: Record<string | symbol, unknown> | undefined = target._editedProps.value
+    const editedProps: Record<string, unknown> | undefined = target._editedProps.value
     const { original } = target
 
-    if (editedProps && key in editedProps) {
+    if (editedProps && key in editedProps && typeof key === 'string') {
       const oldValue = editedProps[key]
       target._editedProps.value = { ...editedProps, [key]: value }
-      target.docView._emit(new NodeUpdateEvent(receiver, key as any, oldValue))
+
+      // target.docView._emit(new NodeUpdateEvent(receiver, key as any, oldValue))
+      const path = []
+      const action = { type: 'update' as const, key, from: oldValue }
+      if (key === 'gap') {
+        path.push('gap')
+        action.key = original.prev?.id ?? ''
+      }
+
+      target.docView._emit(new NodeChangeEvent(receiver, path as any, action))
       return true
     } else if (original.animationMap.has(key as string)) {
       ;(original as any)[key] = value

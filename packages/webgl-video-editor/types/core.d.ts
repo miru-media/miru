@@ -58,9 +58,7 @@ export interface VideoEditorEvents {
 
   'node:create': events.NodeCreateEvent
   'node:move': events.NodeMoveEvent
-  'node:update': events.NodeUpdateEvent
-  'node:gap-update': events.NodeGapUpdateEvent
-  'node:list-change': events.NodeListChangeEvent
+  'node:change': events.NodeChangeEvent
   'node:delete': events.NodeDeleteEvent
 
   'asset:create': events.AssetCreateEvent

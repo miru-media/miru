@@ -51,21 +51,27 @@ const onEditDocDelete = vi.fn()
 const viewMarkerMatcher = expect.objectContaining({ _is_edit_view: true })
 
 const clearMockListeners = () =>
-  [onDocUpdate, onDocMove, onDocDelete, onEditDocUpdate, onEditDocMove, onEditDocDelete].forEach((fn) =>
-    fn.mockClear(),
-  )
+  [
+    onDocUpdate,
+    onDocMove,
+    onDocDelete,
+    onEditDocUpdate,
+    onEditDocUpdate,
+    onEditDocMove,
+    onEditDocDelete,
+  ].forEach((fn) => fn.mockClear())
 
 beforeEach(() => {
   stack = new DisposableStack()
   doc = stack.use(new Document({}))
-  doc.on('node:update', onDocUpdate)
+  doc.on('node:change', onDocUpdate)
   doc.on('node:move', onDocMove)
   doc.on('node:delete', onDocDelete)
   doc.importFromJson(docWithTracks([trackInit1, trackInit2]))
 
   editDoc = stack.use(new EditDocument(doc))
   testDoc = stack.use(new TestDocument(editDoc))
-  editDoc.on('node:update', onEditDocUpdate)
+  editDoc.on('node:change', onEditDocUpdate)
   editDoc.on('node:move', onEditDocMove)
   editDoc.on('node:delete', onEditDocDelete)
 
@@ -91,7 +97,7 @@ test('gets proxied nodes', () => {
 test('re-emits events from original doc with proxied nodes', () => {
   const listener = vi.fn()
   editDoc.on('node:create', listener)
-  editDoc.on('node:update', listener)
+  editDoc.on('node:change', listener)
   editDoc.on('node:delete', listener)
 
   editDoc.on('asset:create', listener)
@@ -113,11 +119,11 @@ test('re-emits events from original doc with proxied nodes', () => {
   expect(listener).toHaveBeenNthCalledWith(
     2,
     expect.objectContaining({
-      type: 'node:update',
+      type: 'node:change',
       node: viewMarkerMatcher,
-      key: 'duration',
-      from: new Rational(1, 1),
-    }),
+      path: [],
+      action: { type: 'update', key: 'duration', from: new Rational(1, 1) },
+    } satisfies Partial<pub.NodeChangeEvent>),
   )
   expect(listener).toHaveBeenNthCalledWith(
     3,
@@ -143,7 +149,7 @@ test('views on top of the edit document see the proxied nodes', () => {
 
 test('while editing, update events to original node are suppressed', () => {
   const editListener = vi.fn()
-  editDoc.on('node:update', editListener)
+  editDoc.on('node:change', editListener)
   editClip1._startEditing(['duration'])
   originalClip1.duration = originalClip1.duration.add(new Rational(1, 1))
   expect(editListener).not.toHaveBeenCalled()
@@ -157,6 +163,7 @@ test('while editing, changes appear only on proxies', () => {
   editClip1.name = 'new name'
 
   expect(onDocUpdate).not.toHaveBeenCalled()
+  expect(onEditDocUpdate).toHaveBeenCalled()
   expect(onEditDocUpdate).toHaveBeenCalled()
 
   editClip2.duration = editClip2.duration.add(new Rational(10, 1))
@@ -188,7 +195,10 @@ test('applying edits updates original doc', () => {
   expect(editClip1.toJSON()).toMatchObject({ duration: new Rational(2, 1), name: 'new name' })
 
   expect(onDocUpdate).toHaveBeenCalledWith(
-    expect.objectContaining({ key: 'duration', from: new Rational(1, 1) }),
+    expect.objectContaining({
+      path: [],
+      action: { type: 'update', key: 'duration', from: new Rational(1, 1) },
+    }),
   )
 
   expect(originalClip2.toJSON()).toMatchObject({ duration: new Rational(11, 1), name: '' })
@@ -215,15 +225,23 @@ test('deferred update events from original node are fired when dropping edits', 
   originalClip1.name = 'name on original'
 
   expect(onEditDocUpdate).not.toHaveBeenCalled()
+  expect(onEditDocUpdate).not.toHaveBeenCalled()
 
   editClip1.name = 'name on edit'
+  expect(onEditDocUpdate).toHaveBeenCalled()
   expect(onEditDocUpdate).toHaveBeenCalled()
 
   editClip1.duration = editClip1.duration.add(new Rational(10, 1))
 
   onEditDocUpdate.mockClear()
+  onEditDocUpdate.mockClear()
   editClip1._dropEdits()
 
-  expect(onEditDocUpdate).toHaveBeenCalledWith(expect.objectContaining({ key: 'name', from: 'name on edit' }))
+  expect(onEditDocUpdate).toHaveBeenCalledWith(
+    expect.objectContaining({ action: { type: 'update', key: 'name', from: 'name on edit' } }),
+  )
+  expect(onEditDocUpdate).toHaveBeenCalledWith(
+    expect.objectContaining({ action: { type: 'update', key: 'name', from: 'name on edit' } }),
+  )
   expect(editClip1.name).toBe('name on original')
 })

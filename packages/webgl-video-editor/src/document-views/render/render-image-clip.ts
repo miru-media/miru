@@ -2,6 +2,7 @@ import { type Ref, ref, watch } from 'fine-jsx'
 import * as Pixi from 'pixi.js'
 
 import type * as pub from '#core'
+import type { StringKeyof } from '#internal'
 import { loadAsyncImageSource } from 'shared/utils'
 
 import { getClipTransformMatrix } from '../../utils.ts'
@@ -23,7 +24,7 @@ export class RenderImageClip extends RenderClip<pub.ImageClip> {
     const { source } = this.pixiNode.texture
     source.on('destroy', () => (source.resource as Partial<ImageBitmap> | undefined)?.close?.())
 
-    this._update('mediaRef', undefined)
+    this._update([], { type: 'update', key: 'mediaRef', from: undefined })
 
     watch(
       [() => original.asset?.blob, () => original.asset?.isLoading === true],
@@ -66,9 +67,11 @@ export class RenderImageClip extends RenderClip<pub.ImageClip> {
   }
 
   /** @internal */
-  _update<Key extends keyof pub.ImageClip>(key: Key, oldValue: pub.ImageClip[Key]): void {
-    super._update(key, oldValue)
-
-    this._updateSpatialVisualField(key)
+  _update(
+    path: pub.NodeChangeEvent.Path<pub.ImageClip, StringKeyof<pub.ImageClip>>,
+    action: pub.NodeChangeEvent.Action,
+  ): void {
+    super._update(path, action)
+    this._updateSpatialVisualField(path, action)
   }
 }

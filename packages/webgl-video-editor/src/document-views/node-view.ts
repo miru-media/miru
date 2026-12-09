@@ -14,7 +14,7 @@ export class NodeView<TDocView, T extends pub.AnyNode> {
   /** @internal */
   _move(_parent: NodeView<TDocView, pub.AnyNode> | undefined, _originalIndex: number): void {}
   /** @internal */
-  _update(_key: keyof T, _oldValue: T[typeof _key]): void {}
+  _update(_path: pub.NodeChangeEvent.Path<T>, _action: pub.NodeChangeEvent.Action): void {}
   /* eslint-enable @typescript-eslint/no-empty-function */
 
   dispose(): void {

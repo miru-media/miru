@@ -80,18 +80,11 @@ export class PlaybackDocument extends DocumentView<ViewTypeMap> {
     })
 
     const listenerOptions = { signal: this._abort.signal }
-    ;(
-      [
-        'node:move',
-        'node:update',
-        'node:list-change',
-        'node:delete',
-        'settings:update',
-        'playback:seek',
-      ] as const
-    ).forEach((type) => {
-      doc.on(type, this.renderOnAnimationFrame, listenerOptions)
-    })
+    ;(['node:move', 'node:change', 'node:delete', 'settings:update', 'playback:seek'] as const).forEach(
+      (type) => {
+        doc.on(type, this.renderOnAnimationFrame, listenerOptions)
+      },
+    )
     effect(() => {
       this.isReady && this.isPaused && this.renderOnAnimationFrame()
     })

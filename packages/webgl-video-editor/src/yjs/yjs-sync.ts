@@ -6,22 +6,22 @@ import type { YTree } from 'yjs-orderedtree'
 
 import { TIMELINE_ID } from '#constants'
 import type * as pub from '#core'
-import { LinkCreateEvent, NodeCreateEvent, type NodeListChangeEvent } from '#events'
+import { LinkCreateEvent, type NodeChangeEvent, NodeCreateEvent } from '#events'
 import type { DocumentSettings } from '#schema'
-import type {
-  NodeDeleteEvent,
-  NodeGapUpdateEvent,
-  NodeMoveEvent,
-  NodeUpdateEvent,
-  Schema,
-  SettingsUpdateEvent,
-} from 'webgl-video-editor'
+import type { NodeDeleteEvent, NodeMoveEvent, Schema, SettingsUpdateEvent } from 'webgl-video-editor'
 
 import { Document } from '../document.ts'
 
 import { YTREE_ROOT_KEY } from './constants.ts'
-import { createYnodeFromJson, getValidLinksFromYarray, initYjsRoot, initYmapFromJson } from './utils.ts'
-import { findIndexByIdProp, onYnodePropListChange, updateYmap } from './utils.ts'
+import {
+  createYnodeFromJson,
+  findIndexByIdProp,
+  getValidLinksFromYarray,
+  initYjsRoot,
+  initYmapFromJson,
+  onYnodePropListChange,
+  updateYmap,
+} from './utils.ts'
 
 export class YjsSync extends EventTarget implements pub.VideoEditorDocumentSync {
   doc!: pub.Document
@@ -157,9 +157,7 @@ export class YjsSync extends EventTarget implements pub.VideoEditorDocumentSync 
     doc.on('settings:update', bindDocListener(this.#onSettingsUpdate), listenerOptions)
     doc.on('node:create', bindDocListener(this.#onNodeCreate), listenerOptions)
     doc.on('node:move', bindDocListener(this.#onMove), listenerOptions)
-    doc.on('node:update', bindDocListener(this.#onUpdate), listenerOptions)
-    doc.on('node:gap-update', bindDocListener(this.#onGapUpdate), listenerOptions)
-    doc.on('node:list-change', bindDocListener(this.#onListChange), listenerOptions)
+    doc.on('node:change', bindDocListener(this.#onListChange), listenerOptions)
     doc.on('node:delete', bindDocListener(this.#onDelete), listenerOptions)
     const linkEventListener = bindDocListener(this.#onLinkEvent)
     doc.on('link:create', linkEventListener, listenerOptions)
@@ -242,10 +240,10 @@ export class YjsSync extends EventTarget implements pub.VideoEditorDocumentSync 
             break
           }
           case 'effects': {
-            if (pathLength === 2) {
+            if (pathLength === 1) {
               onYnodePropListChange(node.effects, event)
-            } else if (pathLength === 3 && typeof path[2] === 'number') {
-              const index = path[2]
+            } else if (pathLength === 2 && typeof path[1] === 'number') {
+              const index = path[1]
 
               event.changes.keys.forEach((change, key) => {
                 if (change.action === 'update')
@@ -421,77 +419,65 @@ export class YjsSync extends EventTarget implements pub.VideoEditorDocumentSync 
     }
   }
 
-  #onUpdate({ node, key, from }: NodeUpdateEvent): void {
-    const ynode = this.#getYtreeNode(node.id)
-
-    switch (key) {
-      // TODO:
-      case 'markers':
-        return
-      // metadata is stored as a YMap of values
-      case 'metadata': {
-        const newMetadata = node.metadata
-        const metadataYmap = ynode.get('metadata') as Y.Map<unknown>
-
-        updateYmap(metadataYmap, newMetadata)
-
-        // delete properties that were removed from the metadata
-        for (const key in from as typeof node.metadata) {
-          if (!(key in newMetadata)) metadataYmap.delete(key)
-        }
-
-        break
-      }
-      // other properties are plain JSON values
-      default:
-        updateYmap(ynode, { [key]: node[key as keyof typeof node] })
-    }
-  }
-
-  #onGapUpdate({ node, key }: NodeGapUpdateEvent): void {
-    const ynode = this.#getYtreeNode(node.id)
-    if (!ynode.has('gap')) ynode.set('gap', new Y.Map())
-    const gapMap = ynode.get('gap') as Y.Map<unknown>
-
-    updateYmap(gapMap, { [key]: node.getGap(key).toJSON() })
-  }
-
-  #onListChange({ node, path, action }: NodeListChangeEvent): void {
+  #onListChange({ node, path, action }: NodeChangeEvent): void {
+    const { type } = action
     const ynode = this.#getYtreeNode(node.id)
     let intermediate: Record<string, any> = node
-    let yIntermediate: Y.Map<any> = ynode
+    let yIntermediate: Y.Map<any> | Y.Array<any> = ynode
+
+    if (path[0] === 'gap' && node.isClip()) {
+      if (!ynode.has('gap')) ynode.set('gap', new Y.Map())
+      const gapMap = ynode.get('gap') as Y.Map<unknown>
+
+      if (action.type === 'update') {
+        const { key } = action
+        updateYmap(gapMap, { [key]: node.getGap(key).toJSON() })
+      }
+
+      return
+    }
 
     for (let i = 0; i < path.length; i++) {
       const key = path[i]
+
       intermediate = intermediate[key]
-      if (!yIntermediate.has(key)) yIntermediate.set(key, i === path.length - 1 ? new Y.Array() : new Y.Map())
-      yIntermediate = yIntermediate.get(key)
+      if (yIntermediate instanceof Y.Array || typeof key === 'number') {
+        if (!((key as number) < (yIntermediate as Y.Array<unknown>).length)) {
+          throw new Error(`Invalid YArray index ${key} in path [${path.join()}]`)
+        }
+      } else if (!yIntermediate.has(key)) {
+        yIntermediate.set(
+          key,
+          i === path.length - 1 && (type !== 'update' || Array.isArray(intermediate))
+            ? new Y.Array()
+            : new Y.Map(),
+        )
+      }
+
+      yIntermediate = (yIntermediate as any).get(key)
     }
-    const arrayOrList = intermediate as unknown as
-      { toJSON: () => any; [key: string]: unknown }[] | pub.NodePropList<any>
-    const array = Array.isArray(arrayOrList) ? arrayOrList : arrayOrList.array.value
-    const yarray = yIntermediate as unknown as Y.Array<Y.Map<unknown>>
-    const { type, index } = action
 
-    switch (type) {
-      case 'insert': {
-        const itemYmap = new Y.Map<unknown>()
-        updateYmap(itemYmap, array[index].toJSON())
-        yarray.insert(index, [itemYmap])
-        break
-      }
-      case 'update': {
-        const item = array[index]
-        const itemYmap = yarray.get(index)
-        const { key } = action
-        const value = item[key]
+    if (type === 'update') {
+      const { key } = action
+      updateYmap(yIntermediate as Y.Map<unknown>, { [key]: intermediate[key] })
+    } else {
+      const { index } = action
+      const arrayOrList = intermediate as unknown as
+        { toJSON: () => any; [key: string]: unknown }[] | pub.NodePropList<any>
+      const array = Array.isArray(arrayOrList) ? arrayOrList : arrayOrList.array.value
+      const yarray = yIntermediate as unknown as Y.Array<Y.Map<unknown>>
 
-        updateYmap(itemYmap, { [key]: value })
-        break
-      }
-      case 'delete': {
-        yarray.delete(index, 1)
-        break
+      switch (type) {
+        case 'insert': {
+          const itemYmap = new Y.Map<unknown>()
+          updateYmap(itemYmap, array[index].toJSON())
+          yarray.insert(index, [itemYmap])
+          break
+        }
+        case 'delete': {
+          yarray.delete(index, 1)
+          break
+        }
       }
     }
   }

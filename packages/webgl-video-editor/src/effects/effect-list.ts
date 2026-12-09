@@ -7,11 +7,15 @@ import { defineReactiveProp, DLLNode, NodePropList } from '../nodes/utils.ts'
 export interface EffectList extends NodePropList<EffectListItem>, Array<EffectListItem> {}
 
 export class EffectList extends NodePropList<EffectListItem> {
-  protected constructor(emitAction: (action: pub.NodeListChangeEvent.Action) => void) {
+  protected constructor(emitAction: (action: pub.NodeChangeEvent.Action, index: number) => void) {
     super(emitAction)
   }
 
-  static create(emitAction: (action: pub.NodeListChangeEvent.Action) => void): EffectList {
+  insert(index: number, item: EffectListItem | Schema.EffectListItem): void {
+    super.insert(index, item instanceof EffectListItem ? item : new EffectListItem(item))
+  }
+
+  static new(emitAction: (action: pub.NodeChangeEvent.Action, index: number) => void): EffectList {
     const list = new this(emitAction)
     const proxy = new Proxy(list, this.#proxyHandler)
     return proxy

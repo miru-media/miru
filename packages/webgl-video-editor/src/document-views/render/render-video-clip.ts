@@ -1,6 +1,7 @@
 import * as Pixi from 'pixi.js'
 
 import type * as pub from '#core'
+import type { StringKeyof } from '#internal'
 
 import { getClipTransformMatrix } from '../../utils.ts'
 
@@ -17,7 +18,7 @@ export class RenderVideoClip extends RenderClip<pub.VideoClip> {
     const { source } = sprite.texture
     sprite.texture.source.on('destroy', () => (source.resource as Partial<VideoFrame> | undefined)?.close?.())
 
-    this._update('mediaRef', undefined)
+    this._update([], { type: 'update', key: 'mediaRef', from: undefined })
   }
 
   _init(): void {
@@ -33,10 +34,13 @@ export class RenderVideoClip extends RenderClip<pub.VideoClip> {
   }
 
   /** @internal */
-  _update<Key extends keyof pub.VideoClip>(key: Key, oldValue: pub.VideoClip[Key]): void {
-    super._update(key, oldValue)
+  _update(
+    path: pub.NodeChangeEvent.Path<pub.VideoClip, StringKeyof<pub.VideoClip>>,
+    action: pub.NodeChangeEvent.Action,
+  ): void {
+    super._update(path, action)
 
-    if (this._updateSpatialVisualField(key)) return undefined
+    if (this._updateSpatialVisualField(path, action)) return undefined
   }
 
   dispose(): void {

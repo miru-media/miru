@@ -26,37 +26,13 @@ export class NodeCreateEvent extends Event {
   clone(node?: pub.AnyNode): this
 }
 
-export class NodeUpdateEvent<
-  T extends pub.Schema.AnyNode = pub.Schema.AnyNode,
-  K extends KeyofUnion<T> = KeyofUnion<T>,
-> extends Event {
-  declare readonly type: 'node:update'
-  readonly node: pub.NodesByType[T['type']]
-  readonly key: K
-  readonly from: T[K]
-
-  constructor(node: pub.NodesByType[T['type']], key: K, from: T[K])
-  clone(node?: pub.NodesByType[T['type']], key?: K, from?: T[K]): this
-}
-
-export class NodeGapUpdateEvent extends Event {
-  readonly type: 'node:gap-update'
-  readonly node: pub.AnyClip
-  readonly key: string
-  readonly from: pub.Rational
-
-  constructor(node: pub.AnyClip, key: string, from: pub.Rational)
-  clone(node?: pub.AnyClip, key?: string, from?: pub.Rational): this
-}
-
-export namespace NodeListChangeEvent {
+export namespace NodeChangeEvent {
   export interface Insert {
     type: 'insert'
     index: number
   }
   export interface Update {
     type: 'update'
-    index: number
     key: string
     from: unknown
   }
@@ -67,16 +43,25 @@ export namespace NodeListChangeEvent {
   }
 
   export type Action = Insert | Update | Delete
+
+  type Path<
+    T extends object = object,
+    K extends Extract<KeyofUnion<T>, string> = Extract<KeyofUnion<T>, string>,
+  > = [] | [K, ...((string | number)[] | [])]
 }
 
-export class NodeListChangeEvent extends Event {
-  readonly type: 'node:list-change'
+export class NodeChangeEvent<
+  T extends object = any,
+  K extends Extract<KeyofUnion<T>, string> = Extract<KeyofUnion<T>, string>,
+  P extends NodeChangeEvent.Path<T, K> = NodeChangeEvent.Path<T, K>,
+> extends Event {
+  readonly type: 'node:change'
   readonly node: pub.AnyNode
-  readonly path: string[]
-  readonly action: NodeListChangeEvent.Action
+  readonly path: P
+  readonly action: NodeChangeEvent.Action
 
-  constructor(node: pub.AnyNode, path: string[], action: NodeListChangeEvent.Action)
-  clone(node?: pub.AnyNode, path?: string[], action?: NodeListChangeEvent.Action): this
+  constructor(node: pub.AnyNode, path: P, action: NodeChangeEvent.Action<P extends [] ? T : unknown>)
+  clone(node?: pub.AnyNode, path?: NodeChangeEvent.Path<T, K>, action?: NodeChangeEvent.Action): this
 }
 
 export class NodeMoveEvent extends Event {

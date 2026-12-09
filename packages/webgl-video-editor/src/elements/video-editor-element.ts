@@ -88,7 +88,7 @@ export class VideoEditorElement extends HTMLElementOrStub implements pub.VideoEd
 
           'node:create',
           'node:move',
-          'node:update',
+          'node:change',
           'node:delete',
 
           'asset:create',

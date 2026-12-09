@@ -99,9 +99,7 @@ export class EditDocument extends DocumentView<ViewTypeMap> implements pub.Docum
       [
         'node:create',
         'node:move',
-        'node:update',
-        'node:gap-update',
-        'node:list-change',
+        'node:change',
         'canvas:pointerdown',
         'canvas:pointermove',
         'canvas:pointerup',
@@ -157,14 +155,20 @@ export class EditDocument extends DocumentView<ViewTypeMap> implements pub.Docum
       case 'node:move':
         newEvent = event.clone(view, event.from)
         break
-      case 'node:update':
-      case 'node:gap-update': {
+      case 'node:change': {
         const editProps = view._editedProps.value
 
-        const propKey = event.type === 'node:gap-update' ? 'gap' : event.key
-        // ignore updates while editing
-        if (editProps && !view._isEnding && propKey in editProps) return
-        newEvent = event.clone(view as any)
+        if (editProps && !view._isEnding) {
+          const { path, action } = event
+          let propKey: string | undefined
+
+          if (path.length === 0 && action.type === 'update') propKey = action.key
+          else if (event.path[0] === 'gap') propKey = 'gap'
+
+          // ignore updates while editing
+          if (propKey !== undefined && propKey in editProps) return
+        }
+        newEvent = event.clone(view)
         break
       }
       case 'node:delete':

@@ -6,12 +6,15 @@ import type { VideoClip } from '#nodes'
 import { Rational } from 'shared/utils/math.ts'
 import { initYmapFromJson, YjsSync, YTREE_YMAP_KEY } from 'webgl-video-editor/yjs'
 
+import { EffectListItem } from '../src/effects/effect-list.ts'
+
 import { makeAudioClip, makeTimeline, makeVideoClip, makeVideoTrack } from './utils.ts'
 
 let ydoc: Y.Doc
 let ydoc2: Y.Doc
 let sync: YjsSync
 let sync2: YjsSync
+let clip: VideoClip
 
 let disposables: DisposableStack
 
@@ -44,6 +47,8 @@ beforeEach(() => {
       links: [],
     },
   })
+
+  clip = sync.doc.nodes.get<VideoClip>(clipInit.id)
 
   stack.use({
     [Symbol.dispose]() {
@@ -88,7 +93,6 @@ test('populates document from Yjs data', () => {
 
 test('syncs changes changes accross docs', () => {
   sync.doc.resolution = { width: 50, height: 100 }
-  const clip = sync.doc.nodes.get<VideoClip>(clipInit.id)
   clip.duration = clip.duration.add(new Rational(1, 1))
 
   syncToSecondYdoc()
@@ -99,9 +103,22 @@ test('syncs changes changes accross docs', () => {
   expect(sync2.doc.nodes.has(clip.id)).toBe(false)
 })
 
-test('syncs node keyframe changes', () => {
-  const clip = sync.doc.nodes.get<VideoClip>(clipInit.id)
+test('syncs clip gaps', () => {
+  syncToSecondYdoc()
 
+  clip.gap = clip.gap.add({ value: 1, rate: 1 })
+  const syncedClip = sync2.doc.nodes.get<VideoClip>(clip.id)
+
+  syncToSecondYdoc()
+  expect(syncedClip.time.start).toEqual(1)
+
+  clip.setGap('x', { value: 2, rate: 1 })
+
+  syncToSecondYdoc()
+  expect(syncedClip.getGap('x')).toEqual({ value: 2, rate: 1 })
+})
+
+test('syncs node keyframe changes', () => {
   clip._toggleKeyframesAt(['rotate', 'translateX'], Rational.ZERO)
 
   syncToSecondYdoc()
@@ -128,6 +145,35 @@ test('syncs node links', () => {
   syncToSecondYdoc()
 
   expect(sync2.doc.nodes.get<VideoClip>(clip1.id).linkedAudio?.id).toEqual(clip2.id)
+})
+
+test('syncs effect changes', () => {
+  clip.effects.insert(0, new EffectListItem({ assetId: 'test-a', intensity: 0 }))
+  clip.effects.insert(1, new EffectListItem({ assetId: 'test-b', intensity: 1 }))
+
+  syncToSecondYdoc()
+  expect(sync2.doc.nodes.get(clip.id).toJSON().effects).toEqual([
+    { assetId: 'test-a', intensity: 0 },
+    { assetId: 'test-b', intensity: 1 },
+    { assetId: 'test-effect-asset', intensity: 1 },
+  ] satisfies Schema.Base['effects'])
+
+  clip.effects.update(0, 'intensity', 0.5)
+
+  syncToSecondYdoc()
+  expect(sync2.doc.nodes.get(clip.id).toJSON().effects).toEqual([
+    { assetId: 'test-a', intensity: 0.5 },
+    { assetId: 'test-b', intensity: 1 },
+    { assetId: 'test-effect-asset', intensity: 1 },
+  ] satisfies Schema.Base['effects'])
+
+  clip.effects.delete(1)
+
+  syncToSecondYdoc()
+  expect(sync2.doc.nodes.get(clip.id).toJSON().effects).toEqual([
+    { assetId: 'test-a', intensity: 0.5 },
+    { assetId: 'test-effect-asset', intensity: 1 },
+  ] satisfies Schema.Base['effects'])
 })
 
 test('disposes sync on YDoc destroy', () => {

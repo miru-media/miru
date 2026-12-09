@@ -96,7 +96,7 @@ export class Animation<T = unknown> implements pub.Animation<T> {
     return new AnimationView(this, time)
   }
 
-  constructor(flags: number, emitAction: (action: pub.NodeListChangeEvent.Action) => void) {
+  constructor(flags: number, emitAction: (action: pub.NodeChangeEvent.Action, index: number) => void) {
     this.#dll = new NodePropList(emitAction)
     this.flags = flags
   }
@@ -156,7 +156,7 @@ export class Animation<T = unknown> implements pub.Animation<T> {
   }
 
   insert(index: number, keyframe: pub.Keyframe<T>): void {
-    this.#dll.insert(index, keyframe)
+    this.#dll.insert(index, keyframe instanceof Keyframe ? keyframe : new Keyframe(keyframe))
   }
 
   update<K extends keyof pub.Keyframe<T>>(index: number, key: K, value: pub.Keyframe<T>[K]): void {

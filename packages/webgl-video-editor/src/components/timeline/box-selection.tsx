@@ -14,11 +14,6 @@ import { getNodeAtTargetPosition, useEditor } from '../utils.ts'
 
 type Tlbr = [topLeftX: number, topLeftY: number, bottomRightX: number, bottomRightY: number]
 
-const getClipInterval = (clip: pub.AnyClip): [number, number] => {
-  const { start, end } = clip.time
-  return [start, end]
-}
-
 const pointsToTlbr = (a: Point, b: Point): Tlbr => {
   const { x: ax, y: ay } = a
   const { x: bx, y: by } = b
@@ -45,6 +40,7 @@ const pointsToTlbr = (a: Point, b: Point): Tlbr => {
 
 export const BoxSelection = () => {
   const editor = useEditor()
+  const originalDoc = editor.doc.doc
 
   const intervalTree = new IntervalTree<string>()
   const map = new Map<string, [number, number]>()
@@ -53,11 +49,12 @@ export const BoxSelection = () => {
 
   const updateClip = (clip: pub.AnyClip) => {
     const key = clip.id
-    const interval = getClipInterval(clip)
+    const { start, end } = clip.time
+    const interval: [number, number] = [start, end]
     const cached = map.get(key)
 
     if (cached) {
-      if (cached[0] === interval[0] || cached[1] === interval[1]) return
+      if (cached[0] === interval[0] && cached[1] === interval[1]) return
 
       intervalTree.remove(cached, key)
     }
@@ -68,30 +65,27 @@ export const BoxSelection = () => {
   }
 
   const updatePosition = (position: pub.ChildNodePosition | undefined) => {
-    const prevSibling = position && getNodeAtTargetPosition<pub.AnyClip>(editor.doc.doc, position)
+    const prevSibling = position && getNodeAtTargetPosition<pub.AnyClip>(originalDoc, position)
     if (prevSibling) updateClip(prevSibling)
   }
 
-  editor.doc.doc.nodes.forEach((node) => node.isClip() && updateClip(node))
+  originalDoc.nodes.forEach((node) => node.isClip() && updateClip(node))
 
-  editor.doc.doc.on('node:move', ({ node, from }) => {
+  originalDoc.on('node:move', ({ node, from }) => {
     if (!node.isClip()) return
 
     updateClip(node)
     updatePosition(from)
   })
 
-  editor.doc.on('node:update', ({ node, key }) => {
-    if (!node.isClip() || !map.has(node.id) || key !== 'duration') return
-    updateClip(node)
-  })
-
-  editor.doc.on('node:gap-update', ({ node }) => {
+  originalDoc.on('node:change', ({ node, path, action }) => {
     if (!node.isClip() || !map.has(node.id)) return
-    updateClip(node)
+    if (action.type === 'update' && (action.key === 'duration' || path[0] === 'gap')) {
+      updateClip(node)
+    }
   })
 
-  editor.doc.on('node:delete', ({ node, from }) => {
+  originalDoc.on('node:delete', ({ node, from }) => {
     if (!node.isClip()) return
     const key = node.id
     const cached = map.get(key)

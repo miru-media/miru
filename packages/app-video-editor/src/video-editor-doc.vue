@@ -40,7 +40,9 @@ if (!import.meta.env.SSR) {
     if (
       !editor ||
       (isElement(target) &&
-        target.closest('label:has(select,input),select,input,textarea,[contenteditable=true],dialog'))
+        target.closest(
+          'label:has(select,input),select,input:not([type=range],[type=radio],[type=button],[type=checkbox],[type=file],[type=reset],[type=submit]),textarea,[contenteditable=true],dialog',
+        ))
     )
       return
 

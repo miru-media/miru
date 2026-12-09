@@ -45,7 +45,7 @@ a [           b]`)
   rotate.insert(0, new Keyframe({ value: 0, dt: new Rational(0, 1), easing: LINEAR }))
   rotate.insert(1, new Keyframe({ value: 90, dt: new Rational(2, 1), easing: LINEAR }))
 
-  doc.on('node:list-change', onNodeListChange)
+  doc.on('node:change', onNodeListChange)
   onNodeListChange.mockClear()
 })
 
@@ -71,7 +71,10 @@ describe('animation', () => {
     doc.seekTo(0)
     expect(clipA.translateX).toBe(100)
 
-    expect(onNodeListChange).not.toHaveBeenCalled()
+    // WIP:
+    expect(onNodeListChange).not.toHaveBeenCalledWith(
+      expect.objectContaining({ path: expect.arrayContaining(['animations']) }),
+    )
   })
 
   test(`updates existing keyframes at current time`, () => {
@@ -83,11 +86,11 @@ describe('animation', () => {
 
     expect(onNodeListChange).toHaveBeenCalledWith(
       expect.objectContaining({
-        type: 'node:list-change',
+        type: 'node:change',
         node: clipA,
-        path: ['animations', 'rotate', 'keyframes'],
-        action: { type: 'update', index: 0, key: 'value', from: 0 },
-      }),
+        path: ['animations', 'rotate', 'keyframes', 0],
+        action: { type: 'update', key: 'value', from: 0 },
+      } satisfies Partial<pub.NodeChangeEvent>),
     )
 
     doc.seekTo(clipA.time.start + 2)
@@ -97,11 +100,11 @@ describe('animation', () => {
 
     expect(onNodeListChange).toHaveBeenLastCalledWith(
       expect.objectContaining({
-        type: 'node:list-change',
+        type: 'node:change',
         node: clipA,
-        path: ['animations', 'rotate', 'keyframes'],
-        action: { type: 'update', index: 1, key: 'value', from: 90 },
-      }),
+        path: ['animations', 'rotate', 'keyframes', 1],
+        action: { type: 'update', key: 'value', from: 90 },
+      } satisfies Partial<pub.NodeChangeEvent>),
     )
   })
 
@@ -111,25 +114,24 @@ describe('animation', () => {
 
     expect(onNodeListChange).toHaveBeenCalledWith(
       expect.objectContaining({
-        type: 'node:list-change',
+        type: 'node:change',
         node: clipA,
         path: ['animations', 'rotate', 'keyframes'],
         action: { type: 'insert', index: 1 },
-      }),
+      } satisfies Partial<pub.NodeChangeEvent>),
     )
 
     expect(onNodeListChange).toHaveBeenCalledWith(
       expect.objectContaining({
-        type: 'node:list-change',
+        type: 'node:change',
         node: clipA,
-        path: ['animations', 'rotate', 'keyframes'],
+        path: ['animations', 'rotate', 'keyframes', 2],
         action: {
           type: 'update',
-          index: 2,
           key: 'dt',
           from: expect.objectContaining({ value: 2, rate: 1 }),
         },
-      }),
+      } satisfies Partial<pub.NodeChangeEvent>),
     )
 
     doc.seekTo(clipA.time.start + 0.5)
@@ -208,11 +210,11 @@ describe('animation', () => {
     clipA._toggleKeyframesAt(['rotate', 'scaleY'], Rational.ZERO)
     expect(onNodeListChange).toHaveBeenCalledWith(
       expect.objectContaining({
-        type: 'node:list-change',
+        type: 'node:change',
         node: clipA,
         path: ['animations', 'rotate', 'keyframes'],
         action: { type: 'delete', index: 0, item: expect.any(Keyframe) },
-      }),
+      } satisfies Partial<pub.NodeChangeEvent>),
     )
     expect(onNodeListChange).not.toHaveBeenCalledWith(
       expect.objectContaining({
@@ -224,20 +226,20 @@ describe('animation', () => {
 
     expect(onNodeListChange).toHaveBeenCalledWith(
       expect.objectContaining({
-        type: 'node:list-change',
+        type: 'node:change',
         node: clipA,
         path: ['animations', 'rotate', 'keyframes'],
         action: { type: 'insert', index: 0 },
-      }),
+      } satisfies Partial<pub.NodeChangeEvent>),
     )
 
     expect(onNodeListChange).toHaveBeenCalledWith(
       expect.objectContaining({
-        type: 'node:list-change',
+        type: 'node:change',
         node: clipA,
         path: ['animations', 'scaleY', 'keyframes'],
         action: { type: 'insert', index: 0 },
-      }),
+      } satisfies Partial<pub.NodeChangeEvent>),
     )
   })
 })

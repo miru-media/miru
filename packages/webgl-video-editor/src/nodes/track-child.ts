@@ -5,7 +5,7 @@ import type * as pub from '#core'
 import type * as Schema from '#schema'
 import { Rational } from 'shared/utils/math.ts'
 
-import { NodeGapUpdateEvent } from '../events.ts'
+import { NodeChangeEvent } from '../events.ts'
 
 import { BaseNode } from './base-node.ts'
 
@@ -40,8 +40,7 @@ export abstract class TrackChild<T extends Schema.TrackChild> extends BaseNode<T
     return this._gaps[this.prev?.id ?? ''].value
   }
   set gap(duration: Schema.Rational) {
-    const prevClipId = this.prev?.id ?? ''
-    this.setGap(prevClipId, duration)
+    this.setGap(this.prev?.id ?? '', duration)
   }
 
   get ['prev' as never](): this['prev'] {
@@ -67,7 +66,13 @@ export abstract class TrackChild<T extends Schema.TrackChild> extends BaseNode<T
     if (oldValue.isEqualTo(duration)) return
 
     gapRef.value = Rational.from(duration)
-    this.doc.emit(new NodeGapUpdateEvent(this as unknown as pub.AnyClip, prevClipId, oldValue))
+    this.doc.emit(
+      new NodeChangeEvent(this as unknown as pub.AnyClip, ['gap'], {
+        type: 'update',
+        key: prevClipId,
+        from: oldValue,
+      }),
+    )
   }
 
   protected _init(): void {

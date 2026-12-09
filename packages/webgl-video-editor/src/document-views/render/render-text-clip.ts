@@ -2,6 +2,7 @@ import * as Pixi from 'pixi.js'
 
 import { NODE_FIELD_FLAGS } from '#constants'
 import type * as pub from '#core'
+import type { StringKeyof } from '#internal'
 import type { Size } from 'shared/types'
 import { useChangeCounter } from 'shared/utils/composables.ts'
 
@@ -105,11 +106,17 @@ export class RenderTextClip extends RenderClip<pub.TextClip> {
     this.transformUpdated.inc()
   }
 
-  _update<Key extends keyof pub.TextClip>(key: Key): void {
-    if (this._updateSpatialVisualField(key)) return
+  _update(
+    path: pub.NodeChangeEvent.Path<pub.TextClip, StringKeyof<pub.TextClip>>,
+    action: pub.NodeChangeEvent.Action,
+  ): void {
+    if (this._updateSpatialVisualField(path, action)) return
 
-    const field = this.original._fieldsByKey()[key as string]
-    if (field && field.flags & NODE_FIELD_FLAGS.TextStyleProp)
-      this.onUpdateTextField(key as TextClipStyleFieldKey)
+    if (path.length === 0 && action.type === 'update') {
+      const { key } = action
+      const field = this.original._fieldsByKey()[key]
+      if (field && field.flags & NODE_FIELD_FLAGS.TextStyleProp)
+        this.onUpdateTextField(key as TextClipStyleFieldKey)
+    }
   }
 }

@@ -44,54 +44,21 @@ export class NodeCreateEvent extends Event implements pub.NodeCreateEvent {
   }
 }
 
-export class NodeUpdateEvent<
-  T extends pub.Schema.AnyNode = pub.Schema.AnyNode,
-  K extends KeyofUnion<T> = KeyofUnion<T>,
+export class NodeChangeEvent<
+  T extends object = any,
+  K extends Extract<KeyofUnion<T>, string> = Extract<KeyofUnion<T>, string>,
+  P extends pub.NodeChangeEvent.Path<T, K> = pub.NodeChangeEvent.Path<T, K>,
 >
   extends Event
-  implements pub.NodeUpdateEvent<T, K>
+  implements pub.NodeChangeEvent<T, K>
 {
-  declare readonly type: 'node:update'
-  readonly node: pub.NodesByType[T['type']]
-  readonly key: K
-  readonly from: T[K]
-
-  constructor(node: pub.NodesByType[T['type']], key: K, from: T[K]) {
-    super('node:update')
-    this.node = node
-    this.key = key
-    this.from = from
-  }
-  clone(node = this.node, key = this.key, from = this.from): this {
-    return new (getConstructor(this))(node, key, from)
-  }
-}
-
-export class NodeGapUpdateEvent extends Event implements pub.NodeGapUpdateEvent {
-  declare readonly type: 'node:gap-update'
-  readonly node: pub.AnyClip
-  readonly key: string
-  readonly from: pub.Rational
-
-  constructor(node: pub.AnyClip, key: string, from: pub.Rational) {
-    super('node:gap-update')
-    this.node = node
-    this.key = key
-    this.from = from
-  }
-  clone(node = this.node, key = this.key, from = this.from): this {
-    return new (getConstructor(this))(node, key, from)
-  }
-}
-
-export class NodeListChangeEvent extends Event implements pub.NodeListChangeEvent {
-  declare readonly type: 'node:list-change'
+  declare readonly type: 'node:change'
   readonly node: pub.AnyNode
-  readonly path: string[]
-  readonly action: pub.NodeListChangeEvent.Action
+  readonly path: P
+  readonly action: pub.NodeChangeEvent.Action
 
-  constructor(node: pub.AnyNode, path: string[], action: pub.NodeListChangeEvent.Action) {
-    super('node:list-change')
+  constructor(node: pub.AnyNode, path: P, action: pub.NodeChangeEvent.Action) {
+    super('node:change')
     this.node = node
     this.path = path
     this.action = action

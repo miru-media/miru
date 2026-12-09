@@ -2,7 +2,6 @@ import { ref, watch } from 'fine-jsx'
 import { uid } from 'uid'
 
 import { FileSystemAssetStore } from '#assets'
-import type { KeyofUnion } from '#internal'
 
 import type * as core from '../../types/core.d.ts'
 import type { Schema } from '../../types/core.d.ts'
@@ -11,11 +10,10 @@ import { Document } from '../document.ts'
 import type {
   AssetCreateEvent,
   AssetDeleteEvent,
+  NodeChangeEvent,
   NodeCreateEvent,
   NodeDeleteEvent,
-  NodeGapUpdateEvent,
   NodeMoveEvent,
-  NodeUpdateEvent,
   SettingsUpdateEvent,
 } from '../events.ts'
 
@@ -37,18 +35,11 @@ type HistoryOp =
       to?: core.ChildNodePosition
     }
   | {
-      type: 'node:update'
+      type: 'node:change'
       nodeId: string
-      key: KeyofUnion<Schema.AnyNode>
-      from: any
+      path: (string | number)[]
+      action: pub.NodeChangeEvent.Action
       to: any
-    }
-  | {
-      type: 'node:gap-update'
-      nodeId: string
-      key: string
-      from: Schema.Rational
-      to: Schema.Rational
     }
   | { type: 'node:delete'; nodeId: string; from: Schema.AnyNode }
 
@@ -104,8 +95,7 @@ export class LocalSync extends EventTarget implements core.VideoEditorDocumentSy
     doc.on('asset:delete', this.#onAssetDelete.bind(this), options)
     doc.on('node:create', this.#onNodeCreate.bind(this), options)
     doc.on('node:move', this.#onMove.bind(this), options)
-    doc.on('node:update', this.#onUpdate.bind(this), options)
-    doc.on('node:gap-update', this.#onGapUpdate.bind(this), options)
+    doc.on('node:change', this.#onNodeChange.bind(this), options)
     doc.on('node:delete', this.#onDelete.bind(this), options)
   }
 
@@ -226,12 +216,30 @@ export class LocalSync extends EventTarget implements core.VideoEditorDocumentSy
               break
             }
             // udpate
-            case 'node:update':
-              ;(nodes.get(op.nodeId) as unknown as Record<string, unknown>)[op.key] = op.to
+            case 'node:change': {
+              const { nodeId, action, path } = op
+
+              if (path[0] === 'gap') {
+                if (path.length === 0 && action.type === 'update')
+                  nodes.get<pub.AnyClip>(nodeId).setGap(action.key, op.to)
+              } else {
+                let obj: any = nodes.get(nodeId)
+                path.forEach((key) => void (obj = obj[key]))
+
+                switch (action.type) {
+                  case 'update':
+                    obj[action.key] = op.to
+                    break
+                  case 'insert':
+                    ;(obj as pub.NodePropList<any>).insert(action.index, op.to)
+                    break
+                  case 'delete':
+                    ;(obj as pub.NodePropList<any>).delete(action.index)
+                    break
+                }
+              }
               break
-            case 'node:gap-update':
-              nodes.get<pub.AnyClip>(op.nodeId).setGap(op.key, op.to)
-              break
+            }
             // delete
             case 'node:delete':
               nodes.get(op.nodeId).delete()
@@ -257,12 +265,31 @@ export class LocalSync extends EventTarget implements core.VideoEditorDocumentSy
               break
             }
             // revert udpate
-            case 'node:update':
-              ;(nodes.get(op.nodeId) as unknown as Record<string, unknown>)[op.key] = op.from
+            case 'node:change': {
+              const { nodeId, action, path } = op
+
+              if (path[0] === 'gap') {
+                if (path.length === 0 && action.type === 'update')
+                  nodes.get<pub.AnyClip>(nodeId).setGap(action.key, action.from as any)
+              } else {
+                let obj: any = nodes.get(nodeId)
+                path.forEach((key) => void (obj = obj[key]))
+
+                switch (action.type) {
+                  case 'update':
+                    obj[action.key] = action.from
+                    break
+                  case 'insert':
+                    ;(obj as pub.NodePropList<any>).delete(action.index)
+                    break
+                  case 'delete':
+                    ;(obj as pub.NodePropList<any>).insert(action.index, action.item)
+                    break
+                }
+              }
+
               break
-            case 'node:gap-update':
-              nodes.get<pub.AnyClip>(op.nodeId).setGap(op.key, op.from)
-              break
+            }
             // recreate deleted
             case 'node:delete':
               doc.createNode(op.from)
@@ -316,15 +343,14 @@ export class LocalSync extends EventTarget implements core.VideoEditorDocumentSy
 
     this.#add([{ type: 'node:move', nodeId: node.id, from, to }])
   }
-  #onUpdate({ node, key, from }: NodeUpdateEvent): void {
-    const to = node[key as keyof typeof node]
+  #onNodeChange({ node, path, action }: NodeChangeEvent): void {
+    const { type } = action
+    let obj: any = node
+    for (const key of path) obj = obj[key]
 
-    this.#add([{ type: 'node:update', nodeId: node.id, key, from, to }])
-  }
-  #onGapUpdate({ node, key, from }: NodeGapUpdateEvent): void {
-    const to = node.getGap(key)
+    const to = type === 'delete' ? undefined : type === 'insert' ? obj[action.index] : obj[action.key]
 
-    this.#add([{ type: 'node:gap-update', nodeId: node.id, key, from, to }])
+    this.#add([{ type: 'node:change', nodeId: node.id, path, action, to }])
   }
   #onDelete({ node }: NodeDeleteEvent): void {
     const { parent } = node

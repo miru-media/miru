@@ -117,29 +117,29 @@ export const defineComputedProp = <T, K extends keyof T>(
 }
 
 export class NodePropList<T extends DLLNode> extends DLL<T> {
-  private _emit: (action: pub.NodeListChangeEvent.Action) => void
+  private _emit: (action: pub.NodeChangeEvent.Action, index: number) => void
 
-  constructor(emitAction: (action: pub.NodeListChangeEvent.Action) => void) {
+  constructor(emitAction: (action: pub.NodeChangeEvent.Action, index: number) => void) {
     super()
     this._emit = emitAction
   }
 
   insert(index: number, item: T): void {
     this.positionAt(item, index)
-    this._emit({ type: 'insert', index })
+    this._emit({ type: 'insert', index }, index)
   }
 
   update<K extends StringKeyof<T>>(index: number, key: K, value: T[K]): void {
     const item = this.array.value[index]
     const from = item[key]
     item[key] = value
-    this._emit({ type: 'update', index, key, from })
+    this._emit({ type: 'update', key, from }, index)
   }
 
   delete(index: number): void {
     const item = this.array.value[index]
     this.unlink(item)
-    this._emit({ type: 'delete', index, item })
+    this._emit({ type: 'delete', index, item }, index)
   }
 
   pushInitial(item: T): void {

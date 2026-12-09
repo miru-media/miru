@@ -4,14 +4,8 @@ import { Animation, type AnimationView, Keyframe } from '#animation'
 import { NODE_FIELD_FLAGS } from '#constants'
 import type { Schema } from '#core'
 import type * as pub from '#core'
-import {
-  NodeCreateEvent,
-  NodeDeleteEvent,
-  NodeListChangeEvent,
-  NodeMoveEvent,
-  NodeUpdateEvent,
-} from '#events'
-import type { NonReadonly } from '#internal'
+import { NodeChangeEvent, NodeCreateEvent, NodeDeleteEvent, NodeMoveEvent } from '#events'
+import type { NonReadonly, StringKeyof } from '#internal'
 import { Rational } from 'shared/utils/index.ts'
 
 import { EffectList, EffectListItem } from '../effects/effect-list.ts'
@@ -76,9 +70,11 @@ export abstract class BaseNode<
   readonly animationMap = new Map<string, Animation>()
   readonly _animationViews = new Map<string, AnimationView>()
 
-  readonly effects = EffectList.create((action) =>
-    this.doc.emit(new NodeListChangeEvent(this as any, ['effects'], action)),
-  )
+  readonly effects = EffectList.new((action, index) => {
+    const path: ['effects', ...(string | number)[]] = ['effects']
+    if (action.type === 'update') path.push(index)
+    this.doc.emit(new NodeChangeEvent(this as any, path, action))
+  })
 
   declare parent?: TParent | undefined
   get ['parent' as never](): TParent | undefined {
@@ -133,9 +129,11 @@ export abstract class BaseNode<
       const { key } = field
 
       if (field.flags & NODE_FIELD_FLAGS.Animatable) {
-        const animation = (this.animations[key] = new Animation(field.flags, (action) =>
-          this.doc.emit(new NodeListChangeEvent(this as any, ['animations', key, 'keyframes'], action)),
-        ))
+        const animation = (this.animations[key] = new Animation(field.flags, (action, index) => {
+          const path: ['animations', ...(string | number)[]] = ['animations', key, 'keyframes']
+          if (action.type === 'update') path.push(index)
+          this.doc.emit(new NodeChangeEvent(this as any, path, action))
+        }))
         init.animations?.[key]?.keyframes.forEach((init) => animation.pushInitial(new Keyframe(init)))
         this.animationMap.set(key, animation)
 
@@ -284,7 +282,11 @@ export abstract class BaseNode<
   }
 
   #emitUpdate<Key extends keyof T>(key: Exclude<Key, 'id' | 'type'>, oldValue: T[Key]): void {
-    const event = new NodeUpdateEvent(this as unknown as pub.AnyNode, key as any, oldValue)
+    const event = new NodeChangeEvent(this as unknown as pub.AnyNode, [], {
+      type: 'update',
+      key: key as StringKeyof<pub.AnyNode>,
+      from: oldValue,
+    })
     this.doc.emit(event)
   }
 
