@@ -1,3 +1,4 @@
+import { globSync } from 'node:fs'
 import { resolve } from 'node:path'
 
 import basicSsl from '@vitejs/plugin-basic-ssl'
@@ -18,14 +19,18 @@ import { ROOT } from '../scripts/utils.js'
 
 const isProd = process.env.NODE_ENV === 'production'
 
-export const extendViteConfig = (config: UserConfig): UserConfig => {
+export const extendViteConfig = (config: UserConfig, { addVue = true } = {}): UserConfig => {
   const baseConfig = defineConfig({
     logLevel: 'info',
     resolve: {
       alias: {
         'yjs-orderedtree': resolve(
           ROOT,
-          'node_modules/.pnpm/yjs-orderedtree@https+++codeload.github.com+miru-media+yjs-orderedtree+tar.gz+9e56a0313_0bf2f495ab9259d74833ee7351e0fbfd/node_modules/yjs-orderedtree/src/index.js',
+          globSync(
+            'node_modules/.pnpm/yjs-orderedtree@https+++codeload.github.com+miru-media+yjs-orderedtree+tar.gz+9e56a0313_*',
+            { cwd: ROOT },
+          )[0],
+          'node_modules/yjs-orderedtree/src/index.js',
         ),
       },
     },
@@ -85,30 +90,25 @@ export const extendViteConfig = (config: UserConfig): UserConfig => {
       glslOptimize({ optimize: isProd, compress: isProd, glslify: true }),
       !!process.env.BASIC_SSL && basicSsl(),
       !!process.env.BUNDLE_ANALYZER && analyzer({ openAnalyzer: false, analyzerPort: 5173 }),
-      vue({
-        template: {
-          compilerOptions: {
-            isCustomElement: (tag) =>
-              tag === 'media-trimmer' || tag.startsWith('media-editor') || tag.startsWith('webgl-effects-'),
+      addVue &&
+        vue({
+          template: {
+            compilerOptions: {
+              isCustomElement: (tag) =>
+                tag === 'media-trimmer' || tag.startsWith('media-editor') || tag.startsWith('webgl-effects-'),
+            },
           },
-        },
-      }),
+        }),
     ],
-    esbuild: {
-      jsx: 'automatic',
-      jsxImportSource: 'fine-jsx',
+    oxc: {
+      jsx: { runtime: 'automatic', importSource: 'fine-jsx' },
     },
-    optimizeDeps: {
-      exclude: ['libavjs-webcodecs-polyfill'],
-      esbuildOptions: {
-        define: {
-          global: 'globalThis',
-        },
-      },
+    define: {
+      global: 'globalThis',
     },
     build: {
       // fully supports es6-module and fully supports webgl2
-      target: ['chrome61', 'firefox60', 'safari11'],
+      // target: ['chrome61', 'firefox60', 'safari11'],
       minify: isProd,
       sourcemap: true,
     },

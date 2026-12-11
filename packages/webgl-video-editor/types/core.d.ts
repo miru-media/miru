@@ -297,11 +297,11 @@ interface BaseAsset<T extends string = string> extends Schema.BaseAsset<T> {
 }
 
 export interface BaseFileAsset<T extends string = string> extends BaseAsset<T>, Schema.BaseFileAsset<T> {
-  readonly blob?: Blob
-  readonly blobUrl?: string
+  readonly resource?: Blob | string
+  readonly resourceUrl?: string
   readonly isLoading: boolean
   uri?: string
-  setBlob: (blob: Blob | undefined) => void
+  setResource: (blob: Blob | string | undefined) => void
   setError: (error: unknown) => void
   /** @internal */
   _refreshObjectUrl: () => Promise<void>
@@ -410,6 +410,8 @@ export interface VideoEditorDocumentSync extends EventTarget {
 
   /** Clear undo hsitory */
   reset: () => void
+
+  dispose?: () => void
 }
 
 export interface VideoEditorAssetStore {
@@ -423,28 +425,10 @@ export interface VideoEditorAssetStore {
 
   getAsset: <T extends AnyAsset | undefined>(id: string) => T
 
-  /** Save a new file from an asset source stream */
-  createFile: (
-    asset: MediaAsset,
-    stream: ReadableStream<Uint8Array>,
-    options: {
-      size?: number
-      onProgress?: (progress: number) => void
-      signal?: AbortSignal | null
-    },
-  ) => Promise<void>
-
-  /** Get an asset as a File instance */
-  getFile: (key: string, name?: string, options?: FilePropertyBag) => Promise<File>
-
-  getOrCreateFile: (
-    asset: BaseFileAsset,
-    source: Blob | string | undefined,
-    requestInit?: { signal?: AbortSignal | null },
-  ) => Promise<File>
+  refresh: (_asset: pub.BaseFileAsset) => Promise<void> | void
 
   /** Delete an asset form the store */
-  delete: (key: string) => Promise<void>
+  delete: (id: string) => Promise<void> | void
 
   createMediaAsset: (source: Blob | string) => Promise<MediaAsset | ImageAsset>
 

@@ -85,8 +85,10 @@ export class NodeDeleteEvent extends Event {
 export class AssetCreateEvent extends Event {
   readonly type: 'asset:create'
   readonly asset: pub.AnyAsset
+  readonly source?: Blob | string
+  readonly isBuiltIn?: boolean
 
-  constructor(asset: pub.AnyAsset, source?: Blob | string)
+  constructor(asset: pub.AnyAsset, source?: Blob | string, isBuiltIn?: boolean)
   clone(asset?: pub.AnyAsset, source?: Blob | string): this
 }
 

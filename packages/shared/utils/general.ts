@@ -140,5 +140,5 @@ export const binarySearch: {
   return -m - 1
 }
 
-export const isBlobDataSource = (source: Blob | ReadableStream<Uint8Array>): source is Blob =>
-  'stream' in source && 'type' in source && 'size' in source
+export const isBlobDataSource = (source: Blob | string | ReadableStream<Uint8Array>): source is Blob =>
+  typeof source === 'object' && 'stream' in source && 'type' in source && 'size' in source

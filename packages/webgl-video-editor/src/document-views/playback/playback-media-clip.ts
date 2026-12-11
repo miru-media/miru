@@ -108,7 +108,7 @@ export class PlaybackMediaClip<T extends pub.AnyMediaClip> extends PlaybackClip<
     this.#scope.run(() => {
       // keep media element src updated
       watch(
-        [() => original.asset?.blobUrl, () => original.asset?.isLoading === true],
+        [() => original.asset?.resourceUrl, () => original.asset?.isLoading === true],
         ([url, loading], _prev) => {
           if (loading) return
 

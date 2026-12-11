@@ -3,6 +3,7 @@
   display: inline-flex;
   gap: 0.625rem;
   align-items: center;
+  min-height: 2.5rem;
   padding: 0.6875rem 0.9375rem;
   background-color: #2b2e30;
   border-radius: 0.625rem;
@@ -22,14 +23,21 @@
     }
   }
 
+  &:has(button, input, select, textarea) {
+    padding-top: 0;
+    padding-bottom: 0;
+  }
+
   button,
   input,
   select,
   textarea {
     display: inline-flex;
     flex-shrink: 1;
+    align-items: center;
     width: 100%;
     padding: 0;
+    appearance: auto;
     outline: none;
     background: transparent;
     border: none;

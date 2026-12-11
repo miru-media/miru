@@ -75,6 +75,10 @@ declare module 'postcss-url' {}
 declare module 'postcss-import' {}
 declare module 'postcss-preset-env' {}
 declare module '@jetbrains/postcss-require-hover' {}
+declare module 'postcss-scopify' {
+  const plugin: (scope: string) => import('postcss').Plugin
+  export default plugin
+}
 
 declare module '@lokesh.dhakar/quantize' {
   const quantize = (await import('quantize')).default
@@ -98,13 +102,4 @@ declare module 'y-webxdc' {
 
 declare module '@webxdc/vite-plugins' {
   export const buildXDC: () => any
-}
-
-declare module 'libavjs-webcodecs-polyfill' {
-  const { AudioData, AudioEncoder } = window
-  class EncodedAudioChunk_ extends EncodedAudioChunk_ {
-    _libavGetData: () => Uint8Array
-  }
-  const load: (..._args: unknown[]) => Promise<void>
-  export { AudioData, AudioEncoder, EncodedAudioChunk_ as EncodedAudioChunk, load }
 }

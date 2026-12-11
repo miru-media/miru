@@ -14,14 +14,14 @@ export class BaseFileAsset<T extends Schema.MediaAsset | Schema.ImageAsset>
   readonly color: Schema.MediaAsset['color']
   readonly metadata: Schema.MediaAsset['metadata']
 
-  blob?: Blob
-  readonly #blobUrl = ref('')
+  resource: Blob | string | undefined
+  readonly #resourceUrl = ref('')
   #isRefreshing = false
   readonly #isLoading = ref(true)
   readonly #error = ref<unknown>()
 
-  get blobUrl() {
-    return this.#blobUrl.value
+  get resourceUrl() {
+    return this.#resourceUrl.value
   }
 
   get size() {
@@ -42,7 +42,7 @@ export class BaseFileAsset<T extends Schema.MediaAsset | Schema.ImageAsset>
   }
   set uri(value) {
     this.#uri.value = value
-    if (!this.isLoading && !this.blob) void this._refreshObjectUrl()
+    if (!this.isLoading && this.resource !== undefined) void this._refreshObjectUrl()
   }
 
   constructor(
@@ -52,7 +52,7 @@ export class BaseFileAsset<T extends Schema.MediaAsset | Schema.ImageAsset>
     const { store, source, isBuiltIn } = options
     super(init, store, isBuiltIn)
 
-    this.setBlob(source == null || typeof source === 'string' ? undefined : source)
+    this.setResource(source)
 
     this.name = init.name
     this.mimeType = init.mimeType
@@ -61,16 +61,16 @@ export class BaseFileAsset<T extends Schema.MediaAsset | Schema.ImageAsset>
     this.metadata = init.metadata
   }
 
-  setBlob(blob: Blob | undefined): void {
-    URL.revokeObjectURL(this.blobUrl)
+  setResource(source: Blob | string | undefined): void {
+    URL.revokeObjectURL(this.resourceUrl)
 
-    if (blob) {
-      this.blob = blob
-      this.#blobUrl.value = URL.createObjectURL(blob)
-      this.#isRefreshing = this.#isLoading.value = false
-    } else {
-      this.blob = undefined
+    if (source === undefined) {
+      this.resource = undefined
       this.#isLoading.value = true
+    } else {
+      this.resource = source
+      this.#resourceUrl.value = typeof source === 'string' ? source : URL.createObjectURL(source)
+      this.#isRefreshing = this.#isLoading.value = false
     }
   }
 
@@ -83,21 +83,22 @@ export class BaseFileAsset<T extends Schema.MediaAsset | Schema.ImageAsset>
     this.#isRefreshing = this.#isLoading.value = true
 
     try {
-      const res = await fetch(this.blobUrl)
+      const res = await fetch(this.resourceUrl)
       res.body?.cancel().catch(() => undefined)
       if (!res.ok) throw new Error(`${res.status} ${res.statusText}`)
       this.#isRefreshing = this.#isLoading.value = false
     } catch (error) {
       // eslint-disable-next-line no-console -- dev error message
       if (import.meta.env.DEV) console.error(error)
-      this.setBlob(await this.store.getOrCreateFile(this, undefined))
+
+      await this.store.refresh(this)
     }
   }
 
   dispose(): void {
     super.dispose()
-    URL.revokeObjectURL(this.blobUrl)
-    this.blob = undefined
+    if (this.resourceUrl.startsWith('blob:')) URL.revokeObjectURL(this.resourceUrl)
+    this.resource = undefined
   }
 }
 

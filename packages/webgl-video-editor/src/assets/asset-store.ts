@@ -1,12 +1,11 @@
 import { uid } from 'uid'
 import { getDefaultFilterDefinitions } from 'webgl-effects'
 
+import type * as pub from '#core'
+import type { Schema } from '#core'
 import { useChangeCounter } from 'shared/utils/composables.ts'
 
-import type * as pub from '../../types/core.d.ts'
-import type { Schema } from '../../types/core.d.ts'
 import { AssetCreateEvent, AssetDeleteEvent } from '../events.ts'
-import { FileSystemStorage } from '../storage/file-system-storage.ts'
 
 import { FontAsset } from './font-asset.ts'
 import { HttpAssetLoader } from './http-asset-loader.ts'
@@ -14,11 +13,10 @@ import { ImageAsset, MediaAsset } from './media-asset.ts'
 import { getMediaAssetInfo } from './utils.ts'
 import { VideoEffectAsset } from './video-effect-asset.ts'
 
-export class FileSystemAssetStore extends EventTarget implements pub.VideoEditorAssetStore {
+export class AssetStore extends EventTarget implements pub.VideoEditorAssetStore {
   readonly #map = new Map<string, pub.AnyAsset>()
   readonly #abort = new AbortController()
   isDisposed = false
-  fileStorage = new FileSystemStorage()
   loaders: pub.AssetLoader[] = [new HttpAssetLoader()]
   protected generateId: () => string
   protected getMediaAssetInfo = getMediaAssetInfo
@@ -58,9 +56,6 @@ export class FileSystemAssetStore extends EventTarget implements pub.VideoEditor
       case 'asset:media:av': {
         const options = { store: this, source, isBuiltIn }
         asset = init.type === 'asset:media:av' ? new MediaAsset(init, options) : new ImageAsset(init, options)
-        this.getOrCreateFile(asset, source ?? ('uri' in init ? init.uri : undefined))
-          .then(asset.setBlob.bind(asset))
-          .catch(asset.setError.bind(asset))
         break
       }
 
@@ -84,52 +79,12 @@ export class FileSystemAssetStore extends EventTarget implements pub.VideoEditor
     return this.#map.get(id) as T
   }
 
-  async createFile(
-    asset: pub.MediaAsset,
-    stream: ReadableStream<Uint8Array>,
-    options: { onProgress?: (progress: number) => void; signal?: AbortSignal | null },
-  ): Promise<void> {
-    await this.fileStorage.create(asset.id, stream, { ...options, size: asset.size })
+  refresh(asset: pub.BaseFileAsset): Promise<void> | void {
+    asset.setResource(asset.resource ?? asset.uri)
   }
 
-  async getFile(key: string, name?: string, options?: FilePropertyBag): Promise<File> {
-    return await this.fileStorage.get(key, name, options)
-  }
-
-  async getOrCreateFile(
-    asset: pub.BaseFileAsset,
-    source_: Blob | string | undefined,
-    options?: { signal?: AbortSignal | null },
-  ): Promise<File> {
-    const storageHasFile = await this.fileStorage.hasCompleteFile(asset.id)
-    let source = source_
-
-    if (!storageHasFile) {
-      source ??= asset.uri
-      if (source == null) throw new Error('[webgl-video-editor] Missing file blob or uri.')
-
-      let stream
-      let size
-
-      if (typeof source === 'string') {
-        const loader = this.loaders.find((l) => l.canLoad(asset))
-
-        if (!loader) throw new Error('[webgl-video-editor] Unable to load asset.')
-        ;({ stream, size } = await loader.load(asset, options))
-      } else {
-        stream = source.stream()
-        ;({ size } = source)
-      }
-
-      await this.fileStorage.create(asset.id, stream, { ...options, size })
-    }
-
-    return await this.fileStorage.get(asset.id, asset.name, { type: asset.mimeType })
-  }
-
-  async delete(key: string): Promise<void> {
+  delete(key: string): Promise<void> | void {
     const asset = this.getAsset(key)
-    await this.fileStorage.delete(key)
     asset?.dispose()
     this.#map.delete(key)
     if (asset) this.#emit(new AssetDeleteEvent(asset))
@@ -156,7 +111,6 @@ export class FileSystemAssetStore extends EventTarget implements pub.VideoEditor
 
   dispose(): void {
     this.isDisposed = true
-    this.fileStorage.dispose()
     this.#abort.abort()
 
     this.#map.forEach((s) => s.dispose())

@@ -7,12 +7,10 @@ import en from 'shared/locales/en.json'
 import type { VideoEditor, VideoEditorAssetStore, VideoEditorDocumentSync } from 'webgl-video-editor'
 import VideoEditorUI from 'webgl-video-editor/vue'
 import DocHeader from './video-editor-doc-header.vue'
-import { isElement } from 'shared/utils'
 import IntroModal from './info-modal.vue'
 import { state } from './state.ts'
-import { ARROW_KEY_DELTA_S } from 'shared/video/constants.ts'
-import { IS_LIKE_MAC } from 'shared/user-agent.ts'
 import { useEditorThumbnail } from './utils.ts'
+import { onKeyDown } from './keyboard.ts'
 
 const {
   sync,
@@ -31,73 +29,11 @@ if (onUpdateThumbnail) useEditorThumbnail(() => editorRef.value?._editor, onUpda
 
 if (!import.meta.env.SSR) {
   // Keyboard shortcuts
-  useEventListener(window, 'keydown', (event: KeyboardEvent) => {
-    if (event.altKey || (event.ctrlKey && event.metaKey)) return
-
-    const target = event.composedPath()[0]
-    const editor = editorRef.value
-
-    if (
-      !editor ||
-      (isElement(target) &&
-        target.closest(
-          'label:has(select,input),select,input:not([type=range],[type=radio],[type=button],[type=checkbox],[type=file],[type=reset],[type=submit]),textarea,[contenteditable=true],dialog',
-        ))
-    )
-      return
-
-    const { sync: sync } = editor
-
-    if (IS_LIKE_MAC ? event.metaKey : event.ctrlKey) {
-      switch (event.code) {
-        case 'KeyZ': {
-          if (event.shiftKey) sync?.redo()
-          else sync?.undo()
-          event.preventDefault()
-          break
-        }
-        case 'KeyY': {
-          sync?.redo()
-          event.preventDefault()
-          break
-        }
-      }
-      return
-    }
-
-    switch (event.code) {
-      case 'Space':
-      case 'MediaPlayPause':
-        if (event.repeat) break
-        if (editor.playback.isPaused) editor.playback.play()
-        else editor.playback.pause()
-        event.preventDefault()
-        break
-
-      case 'Backspace':
-      case 'Delete':
-        editor.action('delete')
-        break
-
-      case 'KeyS':
-        if (event.repeat) break
-        editor.action('split')
-        break
-
-      case 'ArrowLeft':
-      case 'ArrowRight':
-      case 'ArrowUp':
-      case 'ArrowDown': {
-        const { frameRate } = editor.doc
-        const deltaS =
-          (event.shiftKey ? ARROW_KEY_DELTA_S : 1 / frameRate) *
-          (event.code === 'ArrowLeft' || event.code === 'ArrowUp' ? -1 : 1)
-        editor.seekTo(editor.currentTime + deltaS)
-        event.preventDefault()
-        break
-      }
-    }
-  })
+  useEventListener(
+    window,
+    'keydown',
+    onKeyDown.bind(null, () => editorRef.value),
+  )
 }
 
 const _state = state
@@ -153,12 +89,15 @@ const _state = state
   --font-size-m: 0.865rem;
   --line-height-ui-m: revert;
 
+  width: 100%;
   accent-color: #006aeb;
   color-scheme: dark;
 }
 
 .video-editor {
+  /* WIP: move this somewhere else */
   height: 100dvh;
+  height: 100%;
 }
 
 .demo-video-button {

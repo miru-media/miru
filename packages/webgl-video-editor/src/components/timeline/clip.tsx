@@ -139,7 +139,7 @@ export const Clip = ({
         --clip-box-left: ${boxEdges.value.left}px;
         --clip-box-right: ${boxEdges.value.right}px;
         --clip-color: ${clipColor.value};
-        ${isVideoMedia() && clip.asset?.thumbnailUri ? `--clip-thumbnail: url("${encodeURI(clip.asset.thumbnailUri)}");` : ''}
+        ${isVideoMedia() && clip.asset?.thumbnailUri ? `--clip-thumbnail: url("${clip.asset.thumbnailUri.replaceAll('"', '\\"')}");` : ''}
       `}
       onClick={selectClip}
     >

@@ -91,7 +91,7 @@ export class YjsSync extends EventTarget implements pub.VideoEditorDocumentSync 
       if (
         !Array.from(ytreeMap.values()).some((entry) => {
           const firstParent = entry.get('_parentHistory')!.values().next()
-          return firstParent.done ? false : /^(?:\w+\.\w+,|$)+/u.test(firstParent.value.order)
+          return firstParent.done ? false : /^(?:\w+\.\w+(?:,|$))+/u.test(firstParent.value.order)
         })
       ) {
         let lastPosition = ''

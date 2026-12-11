@@ -76,7 +76,6 @@ Powered by:
 - [ ] Bitrate/filesize controls
 - [x] Webm support
 - [ ] Color profile preservation
-- [ ] Increased browser and codec support via [LibAVJS-WebCodecs-Polyfill](https://github.com/ennuicastr/libavjs-webcodecs-polyfill)
 
 <!-- #endregion main -->
 

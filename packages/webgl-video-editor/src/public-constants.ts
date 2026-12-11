@@ -6,7 +6,7 @@ export const VIDEO_MIME_TYPES = ['webm', 'matroska', 'x-matroska', 'mp4', 'mov',
 export const VIDEO_EXTENSIONS = ['.mp4', '.m4a', '.mov', '.movie', '.qt']
 export const IMAGE_MIME_TYPES = ['image/jpeg', 'image/png']
 export const AUDIO_MIME_TYPES = [
-  ...['ogg', 'webm', 'flac', 'wav', 'mp4', 'mpeg'].map((s) => `audio${s}`),
+  ...['ogg', 'webm', 'flac', 'wav', 'mp4', 'mpeg'].map((s) => `audio/${s}`),
   'application/ogg',
 ]
 export const AUDIO_EXTENSIONS = ['.flac', '.ogg', '.opus', '.aac', '.mp3', '.m4a']

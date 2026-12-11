@@ -1,0 +1,19 @@
+<?xml version="1.0"?>
+<info xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+	  xsi:noNamespaceSchemaLocation="https://apps.nextcloud.com/schema/apps/info.xsd">
+	<id>videoeditor</id>
+	<name>Miru Video Editor</name>
+	<summary>A video editor</summary>
+	<description>A video editor</description>
+	<version>0.0.0</version>
+	<licence>AGPL-3.0-or-later</licence>
+	<author mail="dev@taye.me" homepage="https://miru.media">Taye Adeyemi</author>
+	<namespace>VideoEditor</namespace>
+	<category>multimedia</category>
+	<category>tools</category>
+	<category>office</category>
+	<bugs>https://github.com/miru-media/miru/issues</bugs>
+	<dependencies>
+		<nextcloud min-version="34" max-version="36"/>
+	</dependencies>
+</info>

@@ -1,0 +1,48 @@
+{
+  "name": "videoeditor",
+  "version": "0.0.0",
+  "license": "AGPL-3.0-or-later",
+  "type": "module",
+  "private": true,
+  "scripts": {
+    "build": "vite build",
+    "dev": "vite --mode development build",
+    "watch": "vite --mode development build --watch"
+  },
+  "browserslist": [
+    "extends @nextcloud/browserslist-config",
+    "fully supports es6-module and fully supports webgl2",
+    "maintained node versions"
+  ],
+  "dependencies": {
+    "@nextcloud/auth": "^2.6.0",
+    "@nextcloud/axios": "^2.6.0",
+    "@nextcloud/dialogs": "^8.0.0",
+    "@nextcloud/event-bus": "^3.3.3",
+    "@nextcloud/files": "^4.2.0",
+    "@nextcloud/l10n": "^3.5.0",
+    "@nextcloud/logger": "^3.0.3",
+    "@nextcloud/paths": "^3.1.0",
+    "@nextcloud/router": "^3.2.0",
+    "@nextcloud/sharing": "^0.4.0",
+    "@nextcloud/viewer": "1.0.0",
+    "@nextcloud/viewer-next": "npm:@nextcloud/viewer@next",
+    "@nextcloud/vue": "^9.15.0",
+    "app-video-editor": "workspace:^",
+    "lib0": "catalog:",
+    "path-module": "^0.1.2",
+    "pixi.js": "catalog:",
+    "throttle-debounce": "catalog:",
+    "uid": "catalog:",
+    "vue": "catalog:",
+    "webgl-video-editor": "workspace:^",
+    "yjs": "catalog:"
+  },
+  "devDependencies": {
+    "@nextcloud/browserslist-config": "^3.1.2",
+    "@nextcloud/vite-config": "^2.5.2",
+    "miru": "workspace:^",
+    "postcss-scopify": "^1.0.0",
+    "webdav": "^5.12.0"
+  }
+}

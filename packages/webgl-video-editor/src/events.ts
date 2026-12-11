@@ -138,11 +138,13 @@ export class AssetCreateEvent extends Event implements pub.AssetCreateEvent {
   declare readonly type: 'asset:create'
   readonly asset: pub.AnyAsset
   readonly source?: Blob | string
+  readonly isBuiltIn?: boolean
 
-  constructor(asset: pub.AnyAsset, source?: Blob | string) {
+  constructor(asset: pub.AnyAsset, source?: Blob | string, isBuiltIn?: boolean) {
     super('asset:create')
     this.asset = asset
     this.source = source
+    this.isBuiltIn = isBuiltIn
   }
   clone(asset = this.asset, source = this.source): this {
     return new (getConstructor(this))(asset, source)

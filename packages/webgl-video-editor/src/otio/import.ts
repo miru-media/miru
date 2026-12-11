@@ -21,7 +21,7 @@ export const documentJSONFromOTIOZ = async (blob: Blob) => {
 
 export const documentJSONFromOTIO = async (
   otio: Otio.TimelineDocument,
-  options: RequestInit = {},
+  options?: { requestInit?: RequestInit },
 ): Promise<Schema.SerializedDocument> => {
   const importer = new OtioImporter()
   importer.readTimeline(otio)
@@ -98,7 +98,7 @@ class OtioImporter {
     }
   }
 
-  async resolveExternalAssetReferences(options: RequestInit): Promise<void> {
+  async resolveExternalAssetReferences(options?: { requestInit?: RequestInit }): Promise<void> {
     const results = await Promise.allSettled(
       Array.from(this.unresolvedReferences).map(async ([url, { asset, referers }]) => {
         const info = await getMediaAssetInfo(asset.id, url, options)

@@ -15,7 +15,6 @@ catalog:
   '@gltf-transform/core': ^4.2.1
   '@gltf-transform/extensions': ^4.2.1
   '@gltf-transform/functions': ^4.2.1
-  '@libav.js/variant-opus': ^6.8.8
   '@lokesh.dhakar/quantize': ^1.4.0
   '@mediabunny/aac-encoder': '^1.62.1'
   '@types/base64-js': ^1.5.0
@@ -29,27 +28,23 @@ catalog:
   fine-jsx: ^0.0.18
   gl-matrix: ^3.4.4
   idb-keyval: ^6.2.2
-  libavjs-webcodecs-polyfill: ^0.5.5
+  lib0: ^0.2.120
   mediabunny: ^1.40.0
+  pixi.js: ^8.19.0
   position-strings: '^2.0.1'
   stats.js: ^0.17.0
   three: ^0.177.0
   throttle-debounce: ^5.0.2
   twgl.js: ^6.2.0
   uid: ^2.0.2
-  vite: 7.3.1
-  vue: ^3.5.44
+  vite: ^8.4.1
+  vue: ^3.5.47
   vue-i18n-lite: ^1.0.2
   yjs: ^13.6.33
   y-indexeddb: ^9.0.12
   yjs-orderedtree: https://github.com/miru-media/yjs-orderedtree.git#feat-custom-insert-before
   y-webrtc: ^10.3.0
   y-websocket: ^3.0.0
-
-ignoredBuiltDependencies:
-  - '@parcel/watcher'
-  - sharp
-  - unrs-resolver
 
 minimumReleaseAgeExclude:
   - '@interactjs/actions@1.10.29'
@@ -61,13 +56,7 @@ minimumReleaseAgeExclude:
   - '@interactjs/utils@1.10.29'
   - '@interactjs/pointer-events@1.10.29'
 
-onlyBuiltDependencies:
-  - core-js
-  - esbuild
-  - rollup-plugin-glsl-optimize
-
 patchedDependencies:
   glsl-tokenizer: patches/glsl-tokenizer.patch
-  libavjs-webcodecs-polyfill: patches/libavjs-webcodecs-polyfill.patch
   '@11ty/eleventy': patches/@11ty__eleventy.patch
   eslint-plugin-import: patches/eslint-plugin-import.patch

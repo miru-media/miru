@@ -11,4 +11,6 @@ if (typeof customElements !== 'undefined' && 'define' in customElements) {
 }
 
 export { VideoEditor } from './video-editor.ts'
-export { FileSystemAssetStore, HttpAssetLoader } from '#assets'
+export { AssetStore, FileSystemAssetStore, HttpAssetLoader, getMediaAssetInfo } from '#assets'
+
+export { VideoEditorUI } from './components/video-editor-ui.jsx'

@@ -12,7 +12,7 @@ export const AudioPreview = (props: { asset: MediaAsset; [index: string]: unknow
   const { asset, ...restProps } = props
   const editor = useEditor()
   const { t } = useI18n()
-  const audioSrc: string = asset.blobUrl || (asset.uri ?? '')
+  const audioSrc: string = asset.resourceUrl || (asset.uri ?? '')
 
   const audioRef = ref<HTMLAudioElement>()
   const isPlaying = ref(false)

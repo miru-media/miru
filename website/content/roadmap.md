@@ -75,7 +75,6 @@ Miru is under active development. Here's what we've done <span class="task-done"
   - Lossless trimming
   - Bitrate/filesize controls
   - Preserve color profile
-  - Increase browser and codec support with LibAVJS-WebCodecs-Polyfill
 
 - ## <span class="task-date">2027-H1</span> <span class="task-todo"></span> AR effects editor
 

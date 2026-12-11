@@ -3,7 +3,6 @@ import * as Pixi from 'pixi.js'
 
 import type * as pub from '#core'
 import type { StringKeyof } from '#internal'
-import { loadAsyncImageSource } from 'shared/utils'
 
 import { getClipTransformMatrix } from '../../utils.ts'
 
@@ -16,7 +15,7 @@ export class RenderImageClip extends RenderClip<pub.ImageClip> {
     return super.isReady && !!this.img.value
   }
 
-  img!: Ref<ImageBitmap | undefined>
+  img!: Ref<HTMLImageElement | undefined>
 
   constructor(renderView: RenderDocument, original: pub.ImageClip) {
     super(renderView, original)
@@ -27,27 +26,33 @@ export class RenderImageClip extends RenderClip<pub.ImageClip> {
     this._update([], { type: 'update', key: 'mediaRef', from: undefined })
 
     watch(
-      [() => original.asset?.blob, () => original.asset?.isLoading === true],
-      async ([source, loading], _prev, onCleanup) => {
+      [() => original.asset?.resourceUrl, () => original.asset?.isLoading === true],
+      async ([resourceUrl, loading], _prev, onCleanup) => {
         if (loading) return
 
         let isStale = false as boolean
         onCleanup(() => (isStale = true))
         const { texture } = this.pixiNode
 
-        if (source) {
-          const { promise, close } = loadAsyncImageSource(source, undefined, false)
-          this.img.value = await promise
+        if (resourceUrl === undefined) {
+          this.img.value = undefined
+        } else {
+          const img = await new Promise<HTMLImageElement>((resolve, reject) => {
+            const img = new Image()
+            img.onload = () => resolve(img)
+            img.onerror = reject
+            img.src = resourceUrl
+          })
+
           if (isStale || this.isDisposed) {
-            close()
+            img.removeAttribute('src')
             return
           }
+          this.img.value = img
 
           texture.source.resource = this.img.value
           texture.source.update()
           texture.update()
-        } else {
-          this.img.value = undefined
         }
       },
     )

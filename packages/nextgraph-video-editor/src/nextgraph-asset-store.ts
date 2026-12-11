@@ -38,7 +38,11 @@ export class NextGraphAssetStore extends FileSystemAssetStore {
 
         if (this.has(id)) {
           const editorAsset = this.getAsset(id)
-          if (editorAsset?.type === 'asset:media:av' && !editorAsset.uri && !editorAsset.blob) {
+          if (
+            editorAsset?.type === 'asset:media:av' &&
+            !editorAsset.uri &&
+            editorAsset.resource !== undefined
+          ) {
             editorAsset.uri = 'uri' in asset ? asset.uri : undefined
           }
         }

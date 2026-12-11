@@ -66,6 +66,7 @@ watch(currentLocale, updateContent)
   border: none;
   border-radius: 1rem;
   padding: 2rem 2rem 0;
+  margin: auto;
 
   &:focus {
     outline: none;

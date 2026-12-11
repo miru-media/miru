@@ -16,7 +16,6 @@
   "keywords": [],
   "author": "",
   "license": "AGPL-3.0-only",
-  "packageManager": "pnpm@10.15.1",
   "dependencies": {
     "@ng-org/orm": "0.1.2-alpha.18",
     "@ng-org/web": "0.1.2-alpha.13",

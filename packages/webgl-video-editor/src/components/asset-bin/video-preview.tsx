@@ -58,7 +58,7 @@ export const VideoPreview = (props: { asset: MediaAsset | ImageAsset; onClose: (
   })
 
   const previewElementProps = {
-    src: () => asset.blobUrl || (asset.uri ?? ''),
+    src: () => asset.resourceUrl || (asset.uri ?? ''),
     ariaLabel: () => asset.name ?? '',
     class: styles.assetBinPreviewElement,
     draggable: false,

@@ -203,3 +203,5 @@ export const VideoEditorUI = (props: {
     </div>
   )
 }
+
+VideoEditorUI.__hostClassName__ = styles.host

@@ -46,7 +46,6 @@ Powered by:
 
 - [Mediabunny](https://mediabunny.dev/)
 - [WebCodecs API](https://developer.mozilla.org/en-US/docs/Web/API/WebCodecs_API)
-- [LibAVJS-WebCodecs-Polyfill](https://github.com/ennuicastr/libavjs-webcodecs-polyfill)
 
 ## Funding
 

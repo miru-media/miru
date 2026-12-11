@@ -4,7 +4,7 @@ import * as Mb from 'mediabunny'
 
 import type { MediaAsset } from '#core'
 import type * as pub from '#core'
-import { Rational, setObjectSize } from 'shared/utils/index.ts'
+import { isBlobDataSource, Rational, setObjectSize } from 'shared/utils/index.ts'
 import { rangesIntersect } from 'shared/video/utils.ts'
 
 import { Document } from '../../document.ts'
@@ -129,10 +129,12 @@ export class ExportDocument extends DocumentView<ViewTypeMap> {
 
     if (!asset) return
 
+    const { resource } = asset
     const { source: sourceStart, duration } = clipTime
     const sourceEnd = sourceStart + duration
 
-    if (!asset.blob) throw new Error(`[webgl-video-editor]: missing asset "${original.mediaRef?.id}"`)
+    if (resource === undefined)
+      throw new Error(`[webgl-video-editor]: missing asset "${original.mediaRef?.id}"`)
 
     let sourceEntry = this.sources.get(asset.id)
 
@@ -141,7 +143,7 @@ export class ExportDocument extends DocumentView<ViewTypeMap> {
     } else {
       const input = new Mb.Input({
         formats: Mb.ALL_FORMATS,
-        source: new Mb.BlobSource(asset.blob),
+        source: isBlobDataSource(resource) ? new Mb.BlobSource(resource) : new Mb.UrlSource(resource),
       })
       sourceEntry = {
         asset,
@@ -166,11 +168,14 @@ export class ExportDocument extends DocumentView<ViewTypeMap> {
     await entry.asset._refreshObjectUrl()
 
     const { input, isAudioOnly } = entry
+    const resource = entry.asset.resource!
     const video = isAudioOnly ? null : (entry.video = await input.getPrimaryVideoTrack())
     const audio = this.mute ? null : (entry.audio = await input.getPrimaryAudioTrack())
 
     if (audio && !(await audio.canDecode())) {
-      const encodedFileData = await entry.asset.blob!.arrayBuffer()
+      const encodedFileData = await (isBlobDataSource(resource)
+        ? resource.arrayBuffer()
+        : fetch(resource).then((r) => r.arrayBuffer()))
       decoderAudioContext ??= new OfflineAudioContext({ ...this.audioEncoderConfig, length: 1 })
       entry.audioBuffer = await decoderAudioContext.decodeAudioData(encodedFileData)
     }

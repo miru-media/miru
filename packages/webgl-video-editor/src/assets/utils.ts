@@ -1,12 +1,14 @@
 import type * as Mb from 'mediabunny'
 
 import { CLIP_COLORS } from '#constants'
+import type { AssetFileInfoOptions, GetMediaAssetInfo } from '#internal'
 import type * as Schema from '#schema'
 import {
   blobToDataUrl,
   canvasToDataUrl,
   fit,
   get2dContext,
+  isBlobDataSource,
   loadAsyncImageSource,
   Rational,
   resizeImageSync,
@@ -46,55 +48,93 @@ const PNG = new FileSignature(
 )
 /* eslint-enable  @typescript-eslint/no-magic-numbers */
 
-export const getMediaAssetInfo = async (
-  id: string,
-  _source: string | Blob | File,
-  requestInit?: RequestInit,
-): Promise<Schema.MediaAsset | Schema.ImageAsset> => {
-  const isBlobSource = typeof _source !== 'string'
-  let mimeType = isBlobSource ? _source.type : ''
-  const name = isBlobSource ? ('name' in _source ? _source.name : undefined) : _source
+export const getMediaAssetInfo: GetMediaAssetInfo = async (id, source, _options) => {
+  const isStringSource = typeof source === 'string'
+  const isBlobSource = isBlobDataSource(source)
+  const name =
+    _options?.name ??
+    (isBlobSource
+      ? 'name' in source
+        ? source.name
+        : undefined
+      : isStringSource
+        ? source.slice(source.lastIndexOf('/') + 1) || source
+        : undefined)
 
-  let source = _source
   let size: number
-  let streamForSignature
+  let stream
+
+  const uri = isStringSource ? source : undefined
 
   if (isBlobSource) {
-    ;({ size } = _source)
-    streamForSignature = _source.stream()
-  } else {
+    ;({ size } = source)
+    stream = source.stream()
+  } else if (isStringSource) {
     try {
-      const res = await fetch(_source, requestInit)
+      const res = await fetch(source, _options?.requestInit)
       const { body } = res
       if (!res.ok || !body) throw new Error('Fetch failed')
-
-      mimeType ||= res.headers.get('content-type') ?? ''
 
       const contentLength = parseInt(res.headers.get('content-length') ?? '', 10)
 
       if (res.body && contentLength) {
         size = contentLength
-        streamForSignature = res.body
+        stream = res.body
       } else {
         const blob = await res.blob()
-        source = blob
         ;({ size } = blob)
-        streamForSignature = blob.stream()
+        stream = blob.stream()
       }
     } catch (error) {
-      throw new Error(`[webgl-video-editor] Failed to fetch asset from "${_source}".`, { cause: error })
+      throw new Error(`[webgl-video-editor] Failed to fetch asset from "${source}".`, { cause: error })
     }
+  } else {
+    stream = source
+    if (typeof _options?.size !== 'number' || !_options.size)
+      throw new Error('Stream asset source must have options.size set')
+    ;({ size } = _options)
   }
 
+  const options = {
+    name,
+    thumbnailUri: _options?.thumbnailUri,
+    size,
+    uri: _options?.uri ?? uri,
+  }
+
+  const imageRes = await getImageInfo(id, stream, options)
+  if (imageRes.asset) return imageRes.asset
+
+  ;({ stream } = imageRes)
+
+  return await getAvInfo(id, stream, options)
+}
+
+const getImageInfo = async (
+  id: string,
+  source: ReadableStream<Uint8Array<ArrayBuffer>>,
+  options: AssetFileInfoOptions & { size: number },
+) => {
+  const [stream, streamForSignature] = source.tee()
   const reader = streamForSignature.getReader()
   const { value: fileBytes } = await reader.read()
   reader.cancel().catch(() => undefined)
 
   const imageType = fileBytes && [JPEG, PNG].find((sig) => sig.check(fileBytes))
-  if (imageType) {
-    const { promise, close } = loadAsyncImageSource(source, undefined, false)
-    const image = await promise
-    const { width, height } = image
+
+  if (!imageType) return { asset: undefined, stream } as const
+
+  const chunks: Uint8Array<ArrayBuffer>[] = []
+  await stream.pipeTo(new WritableStream({ write: (chunk) => void chunks.push(chunk) }))
+  const blob = new Blob(chunks)
+
+  const { promise, close } = loadAsyncImageSource(blob, undefined, false)
+  const image = await promise
+  const { width, height } = image
+
+  let { thumbnailUri } = options
+
+  if (thumbnailUri === undefined) {
     const context = get2dContext()
     resizeImageSync(
       image,
@@ -103,26 +143,36 @@ export const getMediaAssetInfo = async (
       context,
     )
     close()
-
-    return {
-      id,
-      type: 'asset:media:image',
-      mimeType: imageType.mimeType,
-      size,
-      video: {
-        width,
-        height,
-        rotation: 0,
-      },
-      thumbnailUri: await canvasToDataUrl(context.canvas),
-      uri: isBlobSource ? undefined : _source,
-    }
+    thumbnailUri = await canvasToDataUrl(context.canvas)
   }
 
-  const { BlobSource, UrlSource, Input, ALL_FORMATS } = await import('mediabunny')
+  const asset: Schema.ImageAsset = {
+    id,
+    type: 'asset:media:image',
+    mimeType: imageType.mimeType,
+    name: options.name,
+    size: options.size,
+    video: {
+      width,
+      height,
+      rotation: 0,
+    },
+    uri: options.uri,
+    thumbnailUri,
+  }
+
+  return { asset, stream: undefined } as const
+}
+
+const getAvInfo = async (
+  id: string,
+  stream: ReadableStream<Uint8Array<ArrayBuffer>>,
+  options: AssetFileInfoOptions & { size: number },
+): Promise<Schema.MediaAsset> => {
+  const { ReadableStreamSource, Input, ALL_FORMATS } = await import('mediabunny')
   const input = new Input({
     formats: ALL_FORMATS,
-    source: typeof source === 'string' ? new UrlSource(source) : new BlobSource(source),
+    source: new ReadableStreamSource(stream),
   })
 
   const [video, audio] = await Promise.all([input.getPrimaryVideoTrack(), input.getPrimaryAudioTrack()])
@@ -131,9 +181,9 @@ export const getMediaAssetInfo = async (
   if (video && !videoCodec) throw new Error(`[webgl-video-editor] Couldn't get media video codec.`)
   if (audio && !audioCodec) throw new Error(`[webgl-audio-editor] Couldn't get media audio codec.`)
 
-  const thumbnailUri = await (video ? getVideoThumbnailDataUrl(video) : getAudioCoverArtDataUrl(input)).catch(
-    () => undefined,
-  )
+  const thumbnailUri =
+    options.thumbnailUri ??
+    (await (video ? getVideoThumbnailDataUrl(video) : getAudioCoverArtDataUrl(input)).catch(() => undefined))
 
   const _getRational = (timeResolution: number, value: number): Rational =>
     Rational.fromDecimal(value, timeResolution)
@@ -148,9 +198,9 @@ export const getMediaAssetInfo = async (
     id,
     type: 'asset:media:av',
     mimeType: await input.getMimeType(),
-    name,
+    name: options.name,
     color: CLIP_COLORS[Math.abs(stringHashCode(id)) % CLIP_COLORS.length],
-    size,
+    size: options.size,
     thumbnailUri,
     audio: audio
       ? {
@@ -173,6 +223,6 @@ export const getMediaAssetInfo = async (
         }
       : undefined,
     duration: await input.computeDuration(),
-    uri: isBlobSource ? undefined : _source,
+    uri: options.uri,
   }
 }

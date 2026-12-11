@@ -12,7 +12,6 @@
   "keywords": [],
   "author": "",
   "license": "AGPL-3.0-only",
-  "packageManager": "pnpm@10.15.1",
   "dependencies": {
     "@types/base64-js": "catalog:",
     "@vitejs/plugin-vue": "catalog:",

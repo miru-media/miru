@@ -25,5 +25,13 @@
     "noUnusedParameters": true,
     "noFallthroughCasesInSwitch": true
   },
-  "exclude": ["../website/dist", "../website/content/api", "../website/public", "../packages/*/dist"]
+  "exclude": [
+    "../website/dist",
+    "../website/content/api",
+    "../website/public",
+    "../packages/*/dist",
+    "../packages/nextcloud-video-editor/assets",
+    "../packages/nextcloud-video-editor/js",
+    "../packages/nextcloud-video-editor/vendor*"
+  ]
 }
