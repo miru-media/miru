@@ -83,7 +83,7 @@ const onClickExport = async () => {
         <div class="icon i-material-symbols:download-rounded" />
       </button>
 
-      <div ref="menuRoot" @blur.capture="onBlur">
+      <div v-if="!editor.readonly" ref="menuRoot" @blur.capture="onBlur">
         <button
           :id="ids.menuButton"
           class="button px-4 py-2 rounded-lg"

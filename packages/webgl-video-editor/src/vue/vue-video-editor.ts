@@ -17,6 +17,7 @@ export class VueVideoEditor implements pub.VideoEditor {
   _editor: VideoEditor
   doc: VueDocument
   readonly sync: pub.VideoEditor['sync']
+  declare readonly readonly: pub.VideoEditor['readonly']
   readonly canvas: pub.VideoEditor['canvas']
 
   selection!: pub.VideoEditor['selection']
@@ -65,7 +66,6 @@ export class VueVideoEditor implements pub.VideoEditor {
     const doc = (this.doc = editor.doc instanceof VueDocument ? editor.doc : new VueDocument(editor))
     const fineJsxScope = this.#fineJsxScope
 
-    this.sync = editor.sync && Vue.markRaw(editor.sync)
     this.canvas = editor.canvas
 
     doc.vueScope.run(() => {
@@ -77,6 +77,7 @@ export class VueVideoEditor implements pub.VideoEditor {
       })
 
       fineJsxScope.run(() => {
+        this.#defineReactive('readonly', () => editor.readonly)
         this.#defineReactive('currentTime', () => editor.currentTime)
         this.#defineReactive('effects', () => editor.effects)
         this.#defineReactive('exportProgress', () => editor.exportProgress)

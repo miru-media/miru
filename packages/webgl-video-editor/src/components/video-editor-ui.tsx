@@ -106,14 +106,18 @@ export const VideoEditorUI = (props: {
     })
   }
 
-  useDomDropzone(editor._editor._workspaceContainer, {
+  const workspaceContainer = editor._editor._workspaceContainer
+  const getEdititableWorkspaceContainer = (): HTMLElement | undefined =>
+    editor.readonly ? undefined : workspaceContainer.value
+
+  useDomDropzone(getEdititableWorkspaceContainer, {
     filter: (item) =>
       item.kind === 'file' &&
       /^(?:(?:image\/(?:png|jpeg)|video|audio)|application\/(?:ogg|octet-stream))/u.test(item.type),
     onDrop: (event) => onDataTransfer(event.dataTransfer),
   })
 
-  useEventListener(editor._editor._workspaceContainer, 'paste', (event: ClipboardEvent) =>
+  useEventListener(getEdititableWorkspaceContainer, 'paste', (event: ClipboardEvent) =>
     onDataTransfer(event.clipboardData),
   )
 
@@ -140,32 +144,38 @@ export const VideoEditorUI = (props: {
       {getSlot('header', styles.workspaceHeader)}
 
       {() =>
+        !editor.readonly &&
         !editor.isMobileWorkspace && (
           <PanelToolbar onClickHelp={props.onClickHelp}>{getSlot('toolbar')}</PanelToolbar>
         )
       }
 
       <>
-        {getPanelList(editor).map(({ id, titleI18nKey, PanelBody, isPermitted }) => () => {
-          if (!isPermitted.value) return
+        {() =>
+          !editor.readonly &&
+          getPanelList(editor).map(({ id, titleI18nKey, PanelBody, isPermitted }) => () => {
+            if (!isPermitted.value) return
 
-          if (editor.isMobileWorkspace)
-            return <Drawer id={editor.getPartId(id)} title={t(titleI18nKey)} content={() => <PanelBody />} />
+            if (editor.isMobileWorkspace)
+              return (
+                <Drawer id={editor.getPartId(id)} title={t(titleI18nKey)} content={() => <PanelBody />} />
+              )
 
-          return (
-            editor.activeAssetBin === id && (
-              <section class={styles.panel}>
-                <PanelBody />
-              </section>
+            return (
+              editor.activeAssetBin === id && (
+                <section class={styles.panel}>
+                  <PanelBody />
+                </section>
+              )
             )
-          )
-        })}
+          })
+        }
       </>
 
       <div ref={editor._editor._viewportContainer} class={styles.workspaceViewportContainer}>
         <div ref={editor._editor._viewport} class={styles.workspaceViewport}>
           {h(editor.canvas, { class: styles.viewportCanvas })}
-          <TransformControls />
+          {() => !editor.readonly && <TransformControls />}
           <LoadingOverlay loading={() => !editor.playback.isReady} />
         </div>
         {() => !editor.isMobileWorkspace && <PlaybackControlsOverlay />}
@@ -173,6 +183,7 @@ export const VideoEditorUI = (props: {
       </div>
 
       {() =>
+        !editor.readonly &&
         !editor.isMobileWorkspace && (
           <div class={styles.workspacePropertiesPositioner}>
             <ClipProperties />
@@ -187,6 +198,7 @@ export const VideoEditorUI = (props: {
       </div>
 
       {() =>
+        !editor.readonly &&
         editor.isMobileWorkspace && (
           <MobileToolbar onClickHelp={props.onClickHelp}>{getSlot('toolbar')}</MobileToolbar>
         )

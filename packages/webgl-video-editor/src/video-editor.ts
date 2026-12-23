@@ -1,4 +1,4 @@
-import { computed, ref, type Ref } from 'fine-jsx'
+import { computed, createEffectScope, onScopeDispose, ref, type Ref } from 'fine-jsx'
 import { uid } from 'uid'
 import { Renderer as EffectRenderer } from 'webgl-effects'
 
@@ -34,6 +34,8 @@ export class VideoEditor implements pub.VideoEditor {
   readonly doc: EditDocument
   readonly _editor = this
   readonly sync?: pub.VideoEditorDocumentSync
+  readonly #readonly = ref(false)
+  #stopInteractivity: (() => void) | undefined
 
   readonly selection: Selection
   readonly _timelineScroller = ref<HTMLElement>()
@@ -53,6 +55,18 @@ export class VideoEditor implements pub.VideoEditor {
   readonly _zoom = computed(() => this.viewportSize.width / this.doc.resolution.width)
 
   readonly timelineZoom = new TimelineZoom(this._workspaceSize, () => this.doc)
+
+  get readonly(): boolean {
+    return this.#readonly.value
+  }
+  set readonly(value) {
+    if (value !== this.#readonly.value) {
+      if (value) {
+        this.#stopInteractivity?.()
+      } else this.#startInteractivity()
+    }
+    this.#readonly.value = value
+  }
 
   get drag() {
     return this.doc.clipDrag
@@ -142,17 +156,17 @@ export class VideoEditor implements pub.VideoEditor {
 
   readonly assetDrag = new AssetDragContext(this)
 
-  constructor(options: { sync?: pub.VideoEditorDocumentSync; assets?: pub.VideoEditorAssetStore } = {}) {
-    const { sync, assets } = options
+  constructor(options: pub.VideoEditorOptions = {}) {
+    const { sync, assets, readonly } = options
     const doc = new EditDocument(sync?.doc ?? new Document({ assets }))
 
     this.#ownsDoc = !sync
-    this.sync = sync
     this.doc = doc
-    this.selection = new Selection(doc)
+    this.sync = sync
+    if (readonly ?? false) this.readonly = true
+    else this.#startInteractivity()
 
-    useClipDragResize(this)
-    useTrackDropzone(this)
+    this.selection = new Selection(doc)
 
     const renderView = new RenderDocument({
       doc,
@@ -167,12 +181,6 @@ export class VideoEditor implements pub.VideoEditor {
       const deletedId = event.node.id
       this.selection.removeNode(deletedId)
       this.selection.removeGap(deletedId)
-    })
-
-    this.doc.on('canvas:pointerdown', ({ node }) => {
-      const { selection } = this
-      if (!this.hasModifierKey) selection.clear()
-      if (node) selection.addNode(node.id)
     })
 
     this._viewportSize = useElementSize(this.canvas)
@@ -200,6 +208,30 @@ export class VideoEditor implements pub.VideoEditor {
       )
       window.addEventListener('blur', () => void (this.#hasModifierKey.value = false), { signal })
     }
+  }
+
+  #startInteractivity(): void {
+    const scope = createEffectScope()
+
+    scope.run(() => {
+      useClipDragResize(this)
+      useTrackDropzone(this)
+
+      const stopPointerDown = this.doc.on('canvas:pointerdown', this.#onCanvasPointerDown.bind(this))
+
+      onScopeDispose(() => {
+        stopPointerDown()
+        this.selection.clear()
+      })
+    })
+
+    this.#stopInteractivity = scope.stop.bind(scope)
+  }
+
+  #onCanvasPointerDown({ node }: pub.CanvasEvent<'pointerdown'>): void {
+    const { selection } = this
+    if (!this.hasModifierKey) selection.clear()
+    if (node) selection.addNode(node.id)
   }
 
   generateId(): string {

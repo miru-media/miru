@@ -18,6 +18,7 @@ import type * as Schema from './schema'
 export interface VideoEditorOptions {
   sync?: VideoEditorDocumentSync
   assets?: VideoEditorAssetStore
+  readonly?: boolean
 }
 
 // eslint-disable-next-line @typescript-eslint/no-extraneous-class -- false positive
@@ -31,6 +32,7 @@ export interface VideoEditor {
 
   doc: Document
   sync?: VideoEditorDocumentSync
+  readonly: boolean
 
   /** The canvas that the video is rendered to */
   canvas: HTMLCanvasElement

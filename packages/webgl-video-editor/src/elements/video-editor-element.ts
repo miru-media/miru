@@ -36,6 +36,12 @@ export class VideoEditorElement extends HTMLElementOrStub implements pub.VideoEd
   set languages(value) {
     this.#languages.value = value
   }
+  get readonly(): boolean {
+    return this._editor.readonly
+  }
+  set readonly(value) {
+    this._editor.readonly = value
+  }
 
   declare readonly doc: pub.VideoEditor['doc']
   declare readonly _showStats: pub.VideoEditor['_showStats']

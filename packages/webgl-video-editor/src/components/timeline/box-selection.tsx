@@ -100,7 +100,7 @@ export const BoxSelection = () => {
 
   effect((onCleanup) => {
     const container = editor._timelineContainer.value
-    if (!container || editor.isMobileWorkspace) return
+    if (!container || editor.readonly || editor.isMobileWorkspace) return
 
     let startPoint = { x: 0, y: 0 }
 

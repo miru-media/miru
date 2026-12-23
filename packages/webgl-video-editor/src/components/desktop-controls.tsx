@@ -15,43 +15,47 @@ export const DesktopControls = () => {
 
   return (
     <div class={styles.desktopControls}>
-      <div>
-        {sync && (
-          <>
-            <button
-              class={styles.desktopControlsButton}
-              aria-label={t('undo')}
-              title={t('undo')}
-              disabled={() => !sync.canUndo}
-              onClick={sync.undo.bind(sync)}
-            >
-              <IconMsUndoRounded />
-            </button>
+      {editor.readonly ? (
+        <div />
+      ) : (
+        <div>
+          {sync && (
+            <>
+              <button
+                class={styles.desktopControlsButton}
+                aria-label={t('undo')}
+                title={t('undo')}
+                disabled={() => !sync.canUndo}
+                onClick={sync.undo.bind(sync)}
+              >
+                <IconMsUndoRounded />
+              </button>
 
-            <button
-              class={styles.desktopControlsButton}
-              aria-label={t('redo')}
-              title={t('redo')}
-              disabled={() => !sync.canRedo}
-              onClick={sync.redo.bind(sync)}
-            >
-              <IconMsRedoRounded />
-            </button>
-          </>
-        )}
+              <button
+                class={styles.desktopControlsButton}
+                aria-label={t('redo')}
+                title={t('redo')}
+                disabled={() => !sync.canRedo}
+                onClick={sync.redo.bind(sync)}
+              >
+                <IconMsRedoRounded />
+              </button>
+            </>
+          )}
 
-        {EDITOR_SELECTION_ACTIONS.map((action) => (
-          <button
-            aria-label={t(action.localeKey)}
-            title={t(action.localeKey)}
-            disabled={() => !editor.selection.items.length || !action.canPerform(editor)}
-            class={styles.desktopControlsButton}
-            onClick={() => editor.action(action.id)}
-          >
-            <action.Icon />
-          </button>
-        ))}
-      </div>
+          {EDITOR_SELECTION_ACTIONS.map((action) => (
+            <button
+              aria-label={t(action.localeKey)}
+              title={t(action.localeKey)}
+              disabled={() => !editor.selection.items.length || !action.canPerform(editor)}
+              class={styles.desktopControlsButton}
+              onClick={() => editor.action(action.id)}
+            >
+              <action.Icon />
+            </button>
+          ))}
+        </div>
+      )}
 
       <div>
         <span class={styles.numeric}>{() => formatTime(editor.doc.currentTime)}</span>

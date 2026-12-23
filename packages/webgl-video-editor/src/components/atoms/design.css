@@ -273,6 +273,10 @@
       background-color: var(--primary-bg);
     }
   }
+
+  &:not(:has(.panelToolbar)) {
+    --panel-toolbar-width: 0;
+  }
 }
 
 .workspaceHeader {
@@ -310,6 +314,11 @@
   }
 
   .workspace:has(.workspaceProperties) & {
+    --workspace-viewport-spacing-right: var(--workspace-gap);
+  }
+
+  .workspace:not(:has(.panelToolbar), :has(.workspaceProperties)) & {
+    --workspace-viewport-spacing-left: 0px;
     --workspace-viewport-spacing-right: var(--workspace-gap);
   }
 

@@ -40,6 +40,7 @@ export const MobileControls = () => {
 
       <div>
         {() =>
+          !editor.readonly &&
           editor.isMobileWorkspace &&
           sync && (
             <div _class={styles.secondaryToolbarGroup}>

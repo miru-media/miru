@@ -110,10 +110,14 @@ export const Clip = ({
   }
 
   const selectClip = () => {
+    if (editor.readonly) return
+
     maybeClearSelection()
     editor.selection.addNode(clip.id, false)
   }
   const selectGap = (event: FocusEvent | MouseEvent): void => {
+    if (editor.readonly) return
+
     maybeClearSelection()
     editor.selection.addGap(clip.id)
     event.stopPropagation()
@@ -131,6 +135,8 @@ export const Clip = ({
     )
   }
 
+  const getClipTabIndex = editor.readonly ? -1 : 0
+
   return (
     <div
       data-clip-id={clip.id}
@@ -144,7 +150,7 @@ export const Clip = ({
       onClick={selectClip}
     >
       <div
-        tabindex="0"
+        tabindex={getClipTabIndex}
         onClick={selectGap}
         onFocus={selectGap}
         hidden={() => clip.gap.value <= 0 || editor.drag.isActive()}
@@ -158,7 +164,7 @@ export const Clip = ({
 
       <div
         data-interactive-clip-id={clip.id}
-        tabindex="0"
+        tabindex={getClipTabIndex}
         class={() => [
           styles.clip,
           isVideoMedia() && styles.isVideoMedia,
@@ -184,11 +190,19 @@ export const Clip = ({
           }
         </div>
         <div class={styles.clipControls}>
-          <div class={styles.clipResizeLeft}></div>
-          <div class={styles.clipResizeRight}></div>
+          {() =>
+            !editor.readonly && (
+              <>
+                <div class={styles.clipResizeLeft} />
+                <div class={styles.clipResizeRight} />
+              </>
+            )
+          }
         </div>
+
         <>
           {() =>
+            !editor.readonly &&
             Array.from(clip.animationMap.values()).map((animation) =>
               animation.keyframes.map((keyframe) => (
                 <IconMsSquareRounded
@@ -200,84 +214,105 @@ export const Clip = ({
                 />
               )),
             )
-          }{' '}
+          }
         </>
       </div>
 
-      <div class={styles.clipBelow}>
-        {() =>
-          editor._showStats && (
+      {() =>
+        editor._showStats && (
+          <div class={styles.clipBelow}>
             <pre
               style="position:relative;margin:0;left:var(--clip-box-left);font-size:0.625rem;line-height:1"
               data-id={clip.id}
             >
               {clip.toJSON()}
             </pre>
-          )
-        }
-        {() => {
-          const completeGroupedKeys = new Set<string>()
-          const completeGroups = KEYFRAME_GROUPS.slice(0, 0)
+          </div>
+        )
+      }
 
-          KEYFRAME_GROUPS.forEach((group) => {
-            if (group.keys.every((key) => clip.animationMap.get(key)?.keyframes.length ?? 0)) {
-              completeGroups.push(group)
-              group.keys.forEach((key) => void completeGroupedKeys.add(key))
-            }
-          })
+      {() =>
+        !editor.readonly && (
+          <>
+            <div class={styles.clipBelow}>
+              {() =>
+                editor._showStats && (
+                  <pre
+                    style="position:relative;margin:0;left:var(--clip-box-left);font-size:0.625rem;line-height:1"
+                    data-id={clip.id}
+                  >
+                    {clip.toJSON()}
+                  </pre>
+                )
+              }
+              {() => {
+                if (editor.readonly) return
 
-          const grouped = completeGroups.map((group) => ({
-            label: group.id,
-            keyframes: group.keys.flatMap((key) => clip.animationMap.get(key)!.keyframes),
-          }))
-          const ungrouped = Array.from(clip.animationMap)
-            .filter(([key]) => !completeGroupedKeys.has(key))
-            .map(([key, { keyframes }]) => ({
-              label: key,
-              keyframes,
-            }))
+                const completeGroupedKeys = new Set<string>()
+                const completeGroups = KEYFRAME_GROUPS.slice(0, 0)
 
-          return [...grouped, ...ungrouped].map(
-            ({ label, keyframes }) =>
-              keyframes.length > 0 && (
-                <div class={() => [styles.clipAnimation, animationUi.value === label && styles.open]}>
-                  <button onClick={() => toggleAnimationUi(label)} class={styles.clipAnimationToggle}>
-                    <svg class={styles.clipAnimationExpandIcon} width="4" height="7" viewBox="0 0 4 7">
-                      <path d="M0.428711 0.428467L3.42871 3.42847L0.428711 6.42847" />
-                    </svg>
-
-                    {t(`prop_${label}`)}
-                  </button>
-
-                  {() =>
-                    animationUi.value === label && (
-                      <menu class={styles.clipAnimationCurves}>
-                        {EASING_ENTRIES.map(([id, points]) => (
-                          <li>
-                            <button
-                              class={styles.clipAnimationCurve}
-                              ariaSelected={() => keyframes.every((k) => k.easing === id)}
-                              onClick={() => {
-                                keyframes.forEach((k) => void (k.easing = id))
-                                editor.seekTo(clip.time.start)
-                                editor.play()
-                              }}
-                            >
-                              <svg viewBox="0 0 1 1">
-                                <path d={`M 0 0 C ${points} 1 1`} />
-                              </svg>
-                              {t(id)}
-                            </button>
-                          </li>
-                        ))}
-                      </menu>
-                    )
+                KEYFRAME_GROUPS.forEach((group) => {
+                  if (group.keys.every((key) => clip.animationMap.get(key)?.keyframes.length ?? 0)) {
+                    completeGroups.push(group)
+                    group.keys.forEach((key) => void completeGroupedKeys.add(key))
                   }
-                </div>
-              ),
-          )
-        }}
-      </div>
+                })
+
+                const grouped = completeGroups.map((group) => ({
+                  label: group.id,
+                  keyframes: group.keys.flatMap((key) => clip.animationMap.get(key)!.keyframes),
+                }))
+                const ungrouped = Array.from(clip.animationMap)
+                  .filter(([key]) => !completeGroupedKeys.has(key))
+                  .map(([key, { keyframes }]) => ({
+                    label: key,
+                    keyframes,
+                  }))
+
+                return [...grouped, ...ungrouped].map(
+                  ({ label, keyframes }) =>
+                    keyframes.length > 0 && (
+                      <div class={() => [styles.clipAnimation, animationUi.value === label && styles.open]}>
+                        <button onClick={() => toggleAnimationUi(label)} class={styles.clipAnimationToggle}>
+                          <svg class={styles.clipAnimationExpandIcon} width="4" height="7" viewBox="0 0 4 7">
+                            <path d="M0.428711 0.428467L3.42871 3.42847L0.428711 6.42847" />
+                          </svg>
+
+                          {t(`prop_${label}`)}
+                        </button>
+
+                        {() =>
+                          animationUi.value === label && (
+                            <menu class={styles.clipAnimationCurves}>
+                              {EASING_ENTRIES.map(([id, points]) => (
+                                <li>
+                                  <button
+                                    class={styles.clipAnimationCurve}
+                                    ariaSelected={() => keyframes.every((k) => k.easing === id)}
+                                    onClick={() => {
+                                      keyframes.forEach((k) => void (k.easing = id))
+                                      editor.seekTo(clip.time.start)
+                                      editor.play()
+                                    }}
+                                  >
+                                    <svg viewBox="0 0 1 1">
+                                      <path d={`M 0 0 C ${points} 1 1`} />
+                                    </svg>
+                                    {t(id)}
+                                  </button>
+                                </li>
+                              ))}
+                            </menu>
+                          )
+                        }
+                      </div>
+                    ),
+                )
+              }}
+            </div>
+          </>
+        )
+      }
     </div>
   )
 }

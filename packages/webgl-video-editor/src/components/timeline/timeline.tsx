@@ -57,7 +57,8 @@ export const Timeline = ({
 
   useScrubber(
     scrubberContext,
-    () => (editor.isMobileWorkspace ? undefined : header.value),
+    () =>
+      editor.isMobileWorkspace ? undefined : editor.readonly ? editor._timelineContainer.value : header.value,
     undefined,
     filterSeekEvents,
   )
@@ -202,7 +203,7 @@ export const Timeline = ({
           data-timeline-id={editor.doc.timeline.id}
         >
           {() =>
-            doc.isEmpty ? (
+            doc.isEmpty && !editor.readonly ? (
               <>
                 <div
                   style="position:absolute;inset:0;pointer-events:none"
